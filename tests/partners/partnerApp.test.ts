@@ -22,6 +22,7 @@ const { appTopic, partnerTopic, termsTopic } = await import('@/partners/approval
 const { blankApplication } = await import('@/partners/applications')
 const { inAppStore } = await import('@/partners/appStore')
 const { listedAgencies } = await import('@/partners/directory')
+const { soldBy } = await import('@/partners/earnings')
 const { isPortalBook, PORTAL_KEY } = await import('@/partners/storage')
 
 function start(keepWhatIsThere = false) {
@@ -88,7 +89,7 @@ test('a partner that asks for other terms gets them from two people, and signs t
   assert.equal(portal.locked, false, 'what it signed before still counts')
   const { usePartnerOffice } = await import('@/stores/usePartnerOffice')
   usePartnerOffice().sign('Imogen Rye')
-  assert.deepEqual([portal.terms, admin.termsLine(portal.company)], [{ commission: 0.15, months: null, share: 0.2 }, 'Own terms'])
+  assert.deepEqual([portal.terms, admin.termsLine(portal.company)], [{ commission: 0.15, months: null, share: 0.1 }, 'Own terms'])
   const request = network.approvals.find((one) => one.id === id)!
   assert.deepEqual([request.version, request.was, admin.signingOf(request).signed], [2, { tier: 'Select', own: null }, network.today()])
   assert.equal(portal.statements.at(-2)!.commission, 124.9, 'December stays as it was')
@@ -169,7 +170,7 @@ test('a sample that starts suspended keeps the day of its request, and the payou
   assert.deepEqual([suspended('stonecrop'), waits('answer').includes('stonecrop')], [true, true])
   const request = admin.takenAway(partnerTopic('stonecrop'))!
   assert.equal(network.recordOf('stonecrop').suspended!.on, request.answer!.on)
-  assert.equal(admin.openRequest(termsTopic('dovetide'))!.terms!.share, 0.15)
+  assert.equal(admin.openRequest(termsTopic('dovetide'))!.terms!.share, 0.05)
   const back = admin.askToReactivate('stonecrop', 'Both are gone.')!
   admin.actAs('odile')
   admin.answer(back, 'Approved')
@@ -295,4 +296,21 @@ test('a payout that waited for a missing detail goes out on the next payout day'
   office.saveDetails(before)
   const days = new Set(portal.statements.slice(0, -1).map((one) => one.paidOn))
   assert.deepEqual([days.size, [...days][0]! >= network.today()], [1, true], 'all of it together, and none on a day it did not go out')
+})
+
+test('what apps sold long ago still counts after a second change, months later', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 2, 10) })
+  const sold = () => soldBy(usePartnerNetwork().recordOf('brindle'))
+  start().admin.setTier('brindle', 'Premier')
+  await nextTick()
+  t.mock.timers.setTime(new Date(2027, 5, 2, 10).getTime())
+  const { admin } = start(true)
+  const before = sold()
+  const paid = () => usePartnerAdmin().accounts.find(({ company }) => company.id === 'brindle')!.statements.map((one) => one.maropostShare)
+  const shares = paid()
+  admin.setTier('brindle', 'Platinum')
+  assert.deepEqual([sold(), paid()], [before, shares])
+  await nextTick()
+  start(true)
+  assert.deepEqual([sold(), paid()], [before, shares], 'also after a reload')
 })

@@ -1,5 +1,5 @@
 // What each tier gives a partner, and what Maropost's partner team looks at before it raises one. The tier itself is set
-// by hand (MEI-581). Commissions are the partner agreement's, and an agency's marks are decided. THE REST IS A PROPOSAL:
+// by hand (MEI-581). Commissions are the partner agreement's; an agency's marks and the part of app sales are decided. THE REST IS A PROPOSAL:
 // Maropost has not decided it, and every page that shows it says so. To change one, change it here: the tier page, the
 // help chat and Maropost's side read it from here.
 // Pure, see model.ts.
@@ -10,12 +10,12 @@ import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, ratingOf } from './model.
 import { storesWith } from './apps.ts'
 import { inDirectory } from './profile.ts'
 import type { OwnTerms } from './rates.ts'
-import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent, termsOf } from './rates.ts'
+import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, COUNTED_ONCE, commissionText, keepText, termsOf } from './rates.ts'
 import { activeCustomers } from './referrals.ts'
 import { needsReply } from './tasks.ts'
 import type { CompanyRecord } from './seedKit.ts'
 
-export const TIERS_NOTE = 'Commissions follow today’s partner agreement, and what an agency needs for each tier is decided. The rest is a proposal.'
+export const TIERS_NOTE = 'Commissions follow today’s partner agreement. What an agency needs for each tier and the part of app sales are decided. The rest is a proposal.'
 /** What no tier changes. */
 export const SAME_FOR_ALL = 'The same at every tier: sandbox accounts, developer docs and the help chat.'
 
@@ -56,7 +56,7 @@ export const TIER_BENEFITS: BenefitGroup[] = [
     rows: [
       { title: COMMISSION, detail: 'Of what each one pays Maropost a month', values: AGENCY_COMMISSION.map(({ rate, months }) => commissionText({ commission: rate, months })) as TierBenefit['values'], types: ['agency'] },
       { title: COMMISSION, detail: 'You choose one when you join', values: everywhere(`$${ADVISOR_COMMISSION.once} once, or ${commissionText({ commission: ADVISOR_COMMISSION.rate, months: ADVISOR_COMMISSION.months })}`), types: ['advisor'], unless: 'agency' },
-      { title: APP_SALES, detail: 'Maropost keeps the rest', values: APP_SHARE.map((share) => percent(1 - share)) as TierBenefit['values'], types: ['app'] },
+      { title: APP_SALES, detail: COUNTED_ONCE.slice(0, -1), values: everywhere(keepText({ share: APP_SHARE.rate })), types: ['app'] },
     ],
   },
   {
@@ -95,7 +95,7 @@ export const benefitsFor = (company: PartnerCompany, groups = TIER_BENEFITS): Be
 /** What a partner agreed on for itself, by the title of the row it takes the place of: no tier changes that. */
 export const ownBenefits = (company: PartnerCompany, own?: OwnTerms | null): Record<string, string> => ({
   ...(own?.commission !== undefined && { [COMMISSION]: `${commissionText(termsOf(company, own))}, at every tier` }),
-  ...(own?.share !== undefined && { [APP_SALES]: `${percent(1 - own.share)}, at every tier` }),
+  ...(own?.share !== undefined && { [APP_SALES]: `${keepText({ share: own.share })}, at every tier` }),
 })
 
 export const tierAbove = (tier: PartnerTier): PartnerTier | undefined => PARTNER_TIERS[PARTNER_TIERS.indexOf(tier) + 1]
@@ -112,9 +112,8 @@ const lines = (company: PartnerCompany, tier: PartnerTier, keep: (row: TierBenef
 }
 /** What a partner has at a tier. */
 export const benefitsAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== false)
-/** Whether some of it is money, also for a partner that has not earned any yet, and whether that rests on the share of app sales, which is a proposal. */
-export const addsMoney = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === COMMISSION || title === APP_SALES)
-export const addsProposed = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === APP_SALES)
+/** Whether some of it is money, also for a partner that has not earned any yet. No tier changes the part of app sales. */
+export const addsMoney = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === COMMISSION)
 /** What a tier adds to the one below it, or makes better. */
 export const changesAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== row.values[at - 1])
 

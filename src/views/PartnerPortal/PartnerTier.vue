@@ -8,7 +8,7 @@ import PartnerTierSteps from '@/components/partners/PartnerTierSteps.vue'
 import PartnerTierTable from '@/components/partners/PartnerTierTable.vue'
 import { listedAgencies, placeOf } from '@/partners/directory'
 import { PARTNER_TIERS, isAgency } from '@/partners/model'
-import { SAME_FOR_ALL, TIERS_NOTE, TIER_RULE, addsMoney, addsProposed, changesAt, missingText, ownBenefits, tierAbove, tierTable } from '@/partners/tiers'
+import { SAME_FOR_ALL, TIERS_NOTE, TIER_RULE, addsMoney, changesAt, missingText, ownBenefits, tierAbove, tierTable } from '@/partners/tiers'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -63,7 +63,7 @@ const place = computed(() => {
 
     <section v-if="next" aria-labelledby="tier-adds">
       <h2 id="tier-adds" class="tier__title">What {{ next }} adds</h2>
-      <p class="tier__line"><template v-if="portal.tierGain > 0"><strong>{{ formatCurrency(portal.tierGain) }} more this month</strong>, with the customers and sales you have now.<template v-if="addsProposed(added)"> The part of app sales is a proposal, not decided yet.</template></template><template v-else>{{ addsMoney(added) ? '' : 'It pays the same. ' }}This gets better:</template></p>
+      <p class="tier__line"><template v-if="portal.tierGain > 0"><strong>{{ formatCurrency(portal.tierGain) }} more this month</strong>, with the customers you have now.</template><template v-else>{{ addsMoney(added) ? '' : 'It pays the same. ' }}This gets better:</template></p>
       <v-card flat border rounded="lg" class="mp-card-inset">
         <dl class="tier-adds">
           <div v-for="one in added" :key="one.title">

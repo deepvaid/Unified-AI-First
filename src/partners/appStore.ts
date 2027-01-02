@@ -104,7 +104,7 @@ export function othersLike(all: readonly MadeApp[], { app, company }: MadeApp, h
     .slice(0, 3)
 }
 
-/** The app store's front: what a merchant wants done, and the categories that do it. Every category is in one. */
+/** What a merchant wants done on the app store's front, and the categories that do it. Every category is in one. */
 export const STORE_GOALS: { title: string; line: string; categories: string[] }[] = [
   { title: 'Bring shoppers back', line: 'For people who have already bought from you', categories: ['Reviews and loyalty', 'Marketing'] },
   { title: 'Make each order better', line: 'Kits, gift notes, and answers about an order', categories: ['Product pages', 'Orders and returns', 'Customer service'] },
@@ -112,9 +112,9 @@ export const STORE_GOALS: { title: string; line: string; categories: string[] }[
   { title: 'Run the shop', line: 'Know what to reorder, and keep your accounts up to date', categories: ['Inventory', 'Accounting and reporting'] },
 ]
 
-/** The most used app on its own, then the others under what they are for. A goal with no app left is not there. */
-export function storeFront(all: readonly MadeApp[]): { most: MadeApp | undefined; goals: { title: string; line: string; apps: MadeApp[] }[] } {
-  const [most, ...rest] = findApps(all, everyApp())
-  const goals = STORE_GOALS.map(({ title, line, categories }) => ({ title, line, apps: rest.filter(({ app }) => categories.includes(app.category)) }))
-  return { most, goals: goals.filter((goal) => goal.apps.length) }
+/** The three most used apps, then every app under what it is for, also those three: who looks for reviews wants the best one there. A goal with no app is not there. */
+export function storeFront(all: readonly MadeApp[]): { top: MadeApp[]; goals: { title: string; line: string; apps: MadeApp[] }[] } {
+  const apps = findApps(all, everyApp())
+  const goals = STORE_GOALS.map(({ title, line, categories }) => ({ title, line, apps: apps.filter(({ app }) => categories.includes(app.category)) }))
+  return { top: apps.slice(0, 3), goals: goals.filter((goal) => goal.apps.length) }
 }

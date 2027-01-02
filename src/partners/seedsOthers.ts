@@ -20,6 +20,8 @@ export const OTHER_PARTNERS: PartnerCompany[] = [
   { id: 'ternbridge', name: 'Ternbridge', types: ['app', 'agency'], tier: 'Plus', since: 2024, look: { hue: 'sky', initials: 'TB' } },
   { id: 'cobble-quay', name: 'Cobble & Quay', types: ['agency'], tier: 'Select', since: 2026, look: { hue: 'violet', initials: 'CQ' } },
   { id: 'paper-lantern', name: 'Paper Lantern Works', types: ['agency', 'advisor'], tier: 'Select', since: 2025, look: { hue: 'orange', initials: 'PL' } },
+  { id: 'merrowfield', name: 'Merrowfield Accountants', types: ['advisor'], tier: 'Plus', since: 2025, look: { hue: 'slate', initials: 'MA' } },
+  { id: 'tansy-hart', name: 'Tansy Hart Coaching', types: ['advisor'], tier: 'Select', since: 2026, look: { hue: 'amber', initials: 'TH' } },
   { id: 'oxbow', name: 'Oxbow & Daughters', types: ['app'], tier: 'Select', since: 2025, look: { hue: 'blue', initials: 'OD' } },
 ]
 
@@ -46,9 +48,34 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
   const { ago, review, events, live, grow, referral, listed } = seedKit(companyId, today)
 
   switch (companyId) {
+    // Who only makes the introduction: an accountant, and a coach for people who open a first shop.
+    case 'merrowfield': return {
+      apps: [],
+      profile: null,
+      referrals: [
+        referral(4201, 'Bracken & Bay Gardens', 'brackenandbay.example', 'Ivo Marsh', ['Commerce Cloud', 'Retail Cloud'], 890, { Submitted: 262, 'In talks': 251, Won: 221, Live: 190 }),
+        referral(4206, 'Pocket & Plume Toys', 'pocketandplume.example', 'Saira Anand', ['Commerce Cloud'], 649, { Submitted: 171, 'In talks': 160, Won: 133, Live: 101 }),
+        referral(4209, 'Saffron Street Spices', 'saffronstreet.example', 'Leon Abadi', ['Commerce Cloud', 'Marketing Cloud'], 480, { Submitted: 96, 'In talks': 88, Won: 49, Live: 21 }),
+        referral(4212, 'Quarry Road Climbing', 'quarryroad.example', 'Petra Voss', ['Retail Cloud'], 0, { Submitted: 61, 'In talks': 54, 'Not won': 30 }),
+        referral(4215, 'Ellery Optical', 'elleryoptical.example', 'Tom Ellery', ['Commerce Cloud'], 0, { Submitted: 19, 'In talks': 12 }, 'They move from a till that is twelve years old.'),
+        referral(4217, 'Thistle & Tweed Tailors', 'thistleandtweed.example', 'Mairi Rennie', ['Commerce Cloud'], 0, { Submitted: 4 }),
+      ].reverse(),
+    }
+    case 'tansy-hart': return {
+      apps: [],
+      profile: null,
+      referrals: [
+        referral(4301, 'Lowtide Surf School', 'lowtidesurf.example', 'Caio Brandt', ['Commerce Cloud'], 349, { Submitted: 140, 'In talks': 131, Won: 104, Live: 66 }),
+        referral(4304, 'Mulberry Lane Bakery', 'mulberrylane.example', 'Nell Pryor', ['Commerce Cloud'], 0, { Submitted: 72, 'Not won': 58 }),
+        referral(4307, 'Fern & Forge Jewellery', 'fernandforge.example', 'Ada Lindqvist', ['Commerce Cloud', 'Marketing Cloud'], 0, { Submitted: 33, 'In talks': 25 }),
+      ].reverse(),
+    }
+
+    // The one whose apps have sold for more than a million, since last summer. It had another app before these two.
     case 'brindle': return {
       profile: null,
       referrals: [],
+      soldEarlier: 868_000,
       apps: [
         app('brindle.example', {
           id: '1011',
@@ -99,6 +126,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
     }
 
     case 'hollowmere': return {
+      soldEarlier: 1_320,
       profile: null,
       referrals: [],
       apps: [
@@ -159,6 +187,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
     }
 
     case 'mosswork': return {
+      soldEarlier: 21_840,
       profile: null,
       referrals: [],
       apps: [
@@ -188,6 +217,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
     }
 
     case 'ternbridge': return {
+      soldEarlier: 1_150,
       referrals: [
         referral(4002, 'Beacon Hill Stationers', 'beaconhillstationers.example', 'Ella Moss', ['Commerce Cloud'], 749, { Submitted: 171, 'In talks': 160, Won: 128, Live: 90 }),
         referral(4004, 'Tidewater Tackle', 'tidewatertackle.example', 'Ben Osborne', ['Commerce Cloud', 'Marketing Cloud'], 0, { Submitted: 21, 'In talks': 11 }),

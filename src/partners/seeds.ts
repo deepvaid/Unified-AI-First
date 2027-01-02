@@ -231,6 +231,7 @@ function seedWork(companyId: string, today: Date): CompanyWork {
       ],
     }
     return {
+      soldEarlier: 2_930,
       apps,
       profile: inDirectory(listed, 47, [
           review('Harbour Lane Books', 5, 20, 'They moved 14,000 titles over a weekend and we opened on Monday as if nothing had happened.', 'It was a pleasure. Enjoy the new store!'),

@@ -39,7 +39,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 
 | Page | Address | Today's portal | What it does |
 |---|---|---|---|
-| App store, App | `/apps` | New | The most used app, then the others by what a store wants done, each at work in a demo store; all of them by category, search, sort, and the nearest ones when none has every word; an app's listing, plans, store data and reviews; install, and how to set it up |
+| App store, App | `/apps` | New | The three most used apps, the ones stores in the visitor's country use most, then every app by what a store wants done, each at work in a demo store; all of them by category, search, sort, and the nearest ones when none has every word; an app's listing, plans, store data and reviews; install, and how to set it up |
 | Your apps | `/your-apps` | New | What the store has, what its apps add to the Maropost bill, and whether an app Maropost took out of the store still works |
 | Agency directory, Agency | `/agencies` | New | A search that understands a sentence, filters, tiers, prices, work and reviews |
 | Get started | `/get-started?ref=` | Redrawn | The form behind a partner's referral link |
@@ -49,13 +49,13 @@ the nine-dot icon, top right. Links from when they shared one address still work
 
 | Page | Address | Today's portal | What it does |
 |---|---|---|---|
-| Overview | `/partner-admin` | New | What waits and for how long, the app funnel and the customer funnel, the month's money |
+| Overview | `/partner-admin` | New | What waits and for how long, the month's money, and three funnels: apps, customers from agencies, customers from Trusted Advisors |
 | Partners | `/partner-admin/partners` | Redrawn | Every partner with its tier, customers and the last 12 months of money; who waits for an answer stands first. Who applied, and why a person looks, has a tab |
 | Partner | `/partner-admin/partners/:companyId` | New | One partner: what is going on with it, what its apps and customers brought in, its tier and terms, who to talk to, what happened. Suspending it, its terms and its tier start here |
 | Apps, App review | `/partner-admin/apps` | New | The pipeline from sent to live, what is late, the review agent's checks, approve or ask for changes, then on to the next. Sales of every app for a month, and of one app for 12 |
 | Themes | `/partner-admin/themes` | Redrawn | Try, approve, ask for changes, refuse |
 | Agency partners | `/partner-admin/profiles` | New | Every agency with its tier, commission, customers and how many it won, and where its profile stands. Read one, with what changed; approve, ask, refuse, take out of the directory |
-| Submissions | `/partner-admin/submissions` | Redrawn | Every customer partners sent, by stage; move one on, set what it pays |
+| Submissions | `/partner-admin/submissions` | Redrawn | Every customer partners sent, by stage, all together or only those from agencies or Trusted Advisors; move one on, set what it pays |
 | Approvals | `/partner-admin/approvals` | New | What takes two people: freezing an app, suspending a partner, bringing either back, and terms of a partner's own. Who asked and why, who decided, and when |
 | App billing | `/partner-admin/billing` | New | What stores paid, Maropost's share, what each partner is paid, and why a payout waits |
 | Sandbox accounts | `/partner-admin/accounts` | Redrawn | Every account and whether it is on its way to a merchant |
@@ -102,7 +102,7 @@ edit company details), and need a check against the real fields.
 | 19 | The help chat uses rules over the partner's own records, not a model. | It never says more than the pages do. A model can take its place behind the same questions. |
 | 20 | The portal has the app's parts, colours and list pages, but a simpler frame of its own: the menu open with names, the company and its tier first, Settings on one page. | It has ten pages and people come now and then. The app's icon menu, "+" menu, Da Vinci panel and Settings rail were tried here and made it heavier. Search and notifications stayed, as they help by themselves. |
 | 21 | The company's button switches partner, as the account button does in the app, and for that tab only. The other places, each with its address, are in one icon on every side. The menu under your initials is about you only. | Two different questions, who am I and where am I going, were in one menu. |
-| 22 | The tier sets what a partner earns. An agency's commission is the one in today's public partner agreement: 5% for the first 12 months, then 10% and 20% for as long as the customer stays. A partner's part of app sales grows with the tier too. | One table says what a tier is worth, and the portal works out the rate. |
+| 22 | The tier sets what a partner earns. An agency's commission is the one in today's public partner agreement: 5% for the first 12 months, then 10% and 20% for as long as the customer stays. No tier changes the part of app sales (37). | One table says what a tier is worth, and the portal works out the rate. |
 | 23 | Beside money, a tier gives a place: a badge, standing higher in the directory, faster answers and reviews, a partner lead from Premier, features early, marketing together. | Our own proposal, from how public partner programmes work. |
 | 24 | What a tier takes: active customers for an agency (6 and 21 as in the agreement, at the top 50 and a rating of 4.5, MEI-581) and for a Trusted Advisor (3, 6, then 12); installs and a rating for who makes apps, at the top with no low review left unanswered. One kind is enough. The page says in one sentence what is still missing. | Partners elsewhere complain most about rules they cannot follow and a place they cannot see. |
 | 25 | Maropost sees who has what the next tier takes and raises it on that partner's page, where a dialog first says what changes. One person is enough, and a toast takes it back. It never happens by itself, and a tier reached is kept for at least a year. | MEI-581: tiers are set by hand. Losing one hurts more than reaching one helps. |
@@ -117,18 +117,23 @@ edit company details), and need a check against the real fields.
 | 34 | Who accepts the standard terms is in at once, with the agreement signed, when the details fit: an email address at its own website, a website that fits the name, and no partner that has it already. Otherwise a person looks, and the list says why. So it is for who was refused before or still waits, also under another name. Nothing of a new partner is public before its first review. | Nobody has to wait for a yes that is certain. **To confirm.** |
 | 35 | Terms of a partner's own are a version of its agreement. A partner asks in its own words, somebody at Maropost writes the percentages beside the standard ones, a second person approves them, and the partner signs. They count from the month it signs and stay the same at every tier; earlier months do not change, and what they leave out follows the tier. Every offer has a number of its own, and until it is signed one person can take it back: nothing has changed so far, and the partner reads that it was taken back. | One place says what was agreed, from when, and who signed it. |
 | 36 | Every partner and every app has its own figures, and the lists download as CSV. All of them are cut out of the statements App billing adds up (`reports.ts`). | MEI-581. The same sum is the same number everywhere. |
+| 37 | Maropost keeps nothing of the first $1 million stores pay for a partner's apps, over all its apps and years, and 10% of what comes after, at every tier (`APP_SHARE` in `rates.ts`, `statementFor` in `earnings.ts`). In the month the million is reached, every app gives the same part of its sales. A share of its own takes the place of the 10%, not of the first million. | MEI-581. A new app partner keeps everything while it grows. |
+| 38 | Agencies and Trusted Advisors have a funnel each, beside the apps', and their commission is added up apart (`senderOf` in `model.ts`). A company that is both counts as an agency, as in what it earns. | MEI-581. One builds the store, the other makes the introduction: they are paid and won differently. |
+| 39 | The app store's front leads with three apps, not one, then names the top apps of the visitor's country (`where.ts`). The browser's time zone says which country that is, and it can be changed. | MEI-581. Some apps are at home in one region: one knows its carriers, another its tax rules. |
 
 ## Open questions
 
-- **Maropost's share of app sales.** 20, 18, 15 and 10% by tier (`APP_SHARE` in `src/partners/rates.ts`) is a proposal, and every page
-  that shows a figure made with it says so. The agreement does not have one.
+- **Maropost's share of app sales** is decided (37), and the public agreement does not have it yet. Above $20 million in app sales, or for a
+  company above $100 million, terms are agreed on one by one: nothing tells Maropost yet when a partner gets there, and whether its first million
+  stays free is open.
 - **Four tiers or three.** The agreement has Registered, Select and Premier. Here Select, Plus and Premier carry their terms, and Platinum
   comes on top: 50 active customers and a rating of 4.5 (MEI-581).
 - **Platinum for who makes apps, and for Trusted Advisors.** 1,000 installs with a 4.5, and 12 customers, are still ours.
 - **Trusted Advisors.** The agreement lets them choose $500 once or 10% for 12 months, the same at every tier. The form shows both and does not ask, and the
   sample one has the 10%. Where should it choose?
 - **Freezing, suspending and joining at once.** What is marked "to confirm" above is how we would do it, not yet a rule.
-- **Who joins as an app partner** accepts a part of app sales that is still a proposal. It should be decided before the form is real.
+- **One programme or two.** Shopify has a partner programme for who builds the store and an affiliate programme for who sends somebody with a link: one
+  payment for each, and no tiers. Should Trusted Advisors become an affiliate programme like that, and what is it called?
 - **A customer through a suspended partner's link** does not count for it, as the page no longer names it. Does the agreement allow that?
 - **Ending own terms.** Going back to the standard needs the partner's signature here too. Can Maropost do it alone?
 - **Whose address it is.** The review agent sees that an email address and a website fit together, not that the applicant reads that mailbox.
@@ -162,7 +167,7 @@ Seven stories that cross the sides:
    Apply again with another address, or ask for other terms: a person looks first. At Maropost, Partners, Applied: read why, and let it in.
 4. **A tier.** As Quillmark: Your tier says one more customer is all that is missing for Platinum. At Maropost: under Submissions, mark
    Northgate Cycles as won with what it pays. Under Partners, Quillmark is then ready for Platinum: open it, and raise it. As Quillmark: the
-   tier in the top bar, its part of app sales (85 to 90%) and its place in the directory have changed.
+   tier in the top bar and its place in the directory have changed.
 5. **An app that has to stop.** At Maropost, Approvals: open "Freeze Giftwell Notes" and approve it, then "See what they read". As Quillmark:
    say it is fixed. Your apps, in the store: it has stopped, and costs nothing. At Maropost, on the app: ask to unfreeze it, continue as
    Odile Farrow, a made-up colleague, and approve.

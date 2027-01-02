@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The customers agencies and Trusted Advisors sent us, each moved on from its drawer. How many go on at each stage is
-// on the Overview. What a customer pays is set when it is won; the partner's commission is worked out from it.
+// The customers agencies and Trusted Advisors sent us, each moved on from its drawer. `?from=` shows those of one kind only,
+// as they are won in different ways. How many go on at each stage is on the Overview. What a customer pays is set when it is won; the partner's commission is worked out from it.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -8,6 +8,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useFindInList, useOpenRecord } from '@/composables/useOpenRecord'
@@ -15,6 +16,7 @@ import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { commissionOf } from '@/partners/earnings'
+import { SENDERS, senderOf, typesText } from '@/partners/model'
 import { commissionText } from '@/partners/rates'
 import { NEXT_STAGES, daysToWin } from '@/partners/maropost'
 import type { ReferralStage } from '@/partners/referrals'
@@ -32,7 +34,16 @@ const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
-const all = computed(() => network.referrals.map((one) => one.referral))
+const from = computed({
+  get: () => SENDERS.find(({ key }) => key === route.query.from)?.key ?? 'all',
+  set: (key) => {
+    // Who was chosen sends from one side only.
+    clear()
+    void router.replace({ query: { ...route.query, from: key === 'all' ? undefined : key } })
+  },
+})
+const sent = computed(() => network.referrals.filter(({ company }) => from.value === 'all' || senderOf(company) === from.value))
+const all = computed(() => sent.value.map((one) => one.referral))
 const summary = computed(() => {
   const usual = daysToWin(all.value)
   return [`${all.value.length} customers sent`, `${all.value.filter(isCustomer).length} signed with us`, usual !== null && `Usually ${usual} days to win one`].filter(Boolean).join(' · ')
@@ -49,14 +60,15 @@ const inGroup = (stage: ReferralStage, key: string) => GROUPS.find((group) => gr
 /** `?tab=new` is who to call, the longest waiting first. */
 const tab = computed({
   get: () => String(route.query.tab ?? 'all'),
-  set: (key) => void router.replace({ query: key === 'all' ? {} : { tab: key } }),
+  set: (key) => void router.replace({ query: { ...(from.value !== 'all' && { from: from.value }), ...(key !== 'all' && { tab: key }) } }),
 })
 const tabs = computed(() => GROUPS.map(({ key, label }) => ({ key, label, count: all.value.filter((referral) => inGroup(referral.stage, key)).length })))
-const rows = computed(() => network.referrals.filter(({ referral }) => inGroup(referral.stage, tab.value)).map(({ referral, company }) => ({
+const rows = computed(() => sent.value.filter(({ referral }) => inGroup(referral.stage, tab.value)).map(({ referral, company }) => ({
   id: referral.id,
   customer: referral.company,
   website: referral.website,
   partner: company.name,
+  kind: typesText(company),
   products: referral.products.join(', '),
   stage: referral.stage,
   since: stageDate(referral),
@@ -117,13 +129,14 @@ async function move(stage: ReferralStage) {
 <template>
   <div class="d-flex flex-column gap-5">
     <MpPageHeader title="Customer submissions" :subtitle="summary">
+      <template #actions><MpSegmentedControl v-model="from" :items="[{ value: 'all', label: 'All' }, ...SENDERS.map(({ key, label }) => ({ value: key, label }))]" ariaLabel="Sent by" /></template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter submissions by stage" /></template>
     </MpPageHeader>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
       <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="senders" v-bind="toolbar" search-placeholder="Search submissions" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
       <v-data-table
-        :key="tab"
+        :key="`${from} ${tab}`"
         :headers="visibleHeaders"
         :items="shown"
         item-value="id"
@@ -138,7 +151,7 @@ async function move(stage: ReferralStage) {
           <button type="button" class="mp-link pp-open" @click.stop="open(item.id)">{{ item.customer }}</button>
           <div class="text-caption text-medium-emphasis">{{ item.website }}</div>
         </template>
-        <template #item.partner="{ item }">{{ item.partner }}</template>
+        <template #item.partner="{ item }">{{ item.partner }}<div class="text-caption text-medium-emphasis">{{ item.kind }}</div></template>
         <template #item.products="{ item }"><span class="text-medium-emphasis">{{ item.products }}</span></template>
         <template #item.stage="{ item }">
           <MpStatusChip :status="item.stage" type="partner" size="sm" />

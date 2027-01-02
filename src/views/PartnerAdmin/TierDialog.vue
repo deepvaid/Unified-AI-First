@@ -8,7 +8,7 @@ import { useToast } from '@/composables/useToast'
 import { monthsTo } from '@/partners/earnings'
 import type { PartnerCompany, PartnerTier } from '@/partners/model'
 import { PARTNER_TIERS, refersCustomers, sellsApps } from '@/partners/model'
-import { commissionText, percent, termsOf } from '@/partners/rates'
+import { commissionText, termsOf } from '@/partners/rates'
 import { missingFor } from '@/partners/tiers'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -39,7 +39,7 @@ const facts = computed(() => {
   return [
     ...(tier.value !== 'Select' ? [{ label: `What ${tier.value} takes`, text: missing ? `Still missing: ${missing}` : 'It has that' }] : []),
     ...(refersCustomers(company) ? [line('Commission', own.value?.commission !== undefined, commissionText)] : []),
-    ...(sellsApps(company) ? [line('Our share of app sales', own.value?.share !== undefined, ({ share }) => percent(share))] : []),
+    ...(sellsApps(company) ? [{ label: 'Our share of app sales', text: own.value?.share === undefined ? 'The same at every tier' : 'Stays as in its own terms' }] : []),
   ]
 })
 const month = monthsTo(network.now, 1)[0]!.label

@@ -9,6 +9,7 @@ import { appSalesAt, payingText, storesAt } from './apps.ts'
 import type { CompanyDetails } from './office.ts'
 import { payoutGaps } from './office.ts'
 import type { Terms } from './rates.ts'
+import { APP_SHARE, percent } from './rates.ts'
 import type { Earlier, Referral } from './referrals.ts'
 import { isCustomer } from './referrals.ts'
 
@@ -127,6 +128,8 @@ export const commissionOf = (referral: Referral, terms: Pick<Terms, 'commission'
 /** What a partner earns from. */
 export interface Earner {
   apps: readonly PartnerApp[]
+  /** What stores paid for its apps before the months the apps know, all together. */
+  soldEarlier?: number
   referrals: readonly Referral[]
   /** The customers it brought before this portal, all together. */
   earlier?: Earlier
@@ -137,7 +140,28 @@ export interface Earner {
   paused?: readonly { from: string; until: string }[]
 }
 
-export function statementFor(month: Month, { apps, referrals, earlier, ...earner }: Earner, today: Date, terms: Terms): Statement {
+/** How many months an app knows. */
+const KNOWN = 12
+const salesIn = (apps: readonly PartnerApp[], ago: number): number => cents(apps.reduce((total, app) => total + appSalesAt(app, ago), 0))
+/** What stores have paid for all of a partner's apps by the end of a month; the running one counts as far as it is. */
+export const soldBy = ({ apps, soldEarlier = 0 }: Pick<Earner, 'apps' | 'soldEarlier'>, ago = 0): number =>
+  cents(Array.from({ length: Math.max(0, KNOWN - ago) }, (_, index) => salesIn(apps, KNOWN - 1 - index)).reduce((total, sales) => total + sales, soldEarlier))
+/** What of a month's app sales came after the first million: nothing, a part of it in the month that is reached, then all. */
+const aboveFirst = (earner: Pick<Earner, 'apps' | 'soldEarlier'>, ago: number): number => {
+  const above = (sold: number) => Math.max(0, sold - APP_SHARE.free)
+  return cents(above(soldBy(earner, ago)) - above(soldBy(earner, ago + 1)))
+}
+/** Under what Maropost kept of a month: "Under $1 million", "10% above $1 million" in the month it is reached, "10%". */
+export function shareLine(earner: Pick<Earner, 'apps' | 'soldEarlier'>, ago: number, { share }: Pick<Terms, 'share'>): string {
+  const above = aboveFirst(earner, ago)
+  if (!above) return 'Under $1 million'
+  return `${percent(share)}${above < salesIn(earner.apps, ago) ? ' above $1 million' : ''}`
+}
+
+export function statementFor(month: Month, { apps, soldEarlier, referrals, earlier, ...earner }: Earner, today: Date, terms: Terms): Statement {
+  // In the month the first million is reached, every app gives the same part of its sales.
+  const all = salesIn(apps, month.ago)
+  const part = all ? (aboveFirst({ apps, soldEarlier }, month.ago) * terms.share) / all : 0
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
     if (!storesAt(app, month.ago)) return []
@@ -147,7 +171,7 @@ export function statementFor(month: Month, { apps, referrals, earlier, ...earner
       name: app.name,
       detail: payingText(app, month.ago),
       sales,
-      earned: cents(sales * (1 - terms.share)),
+      earned: cents(sales * (1 - part)),
     }]
   })
   const referralLines = referrals.filter((referral) => earnsIn(referral, month.key, terms)).map((referral): StatementLine => ({

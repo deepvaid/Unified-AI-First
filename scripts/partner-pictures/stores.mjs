@@ -91,6 +91,8 @@ export const COMPANY_LOGOS = {
   brindle: ['#8c2f1b', '<g fill="#f6d9b8"><path d="M30 20h20c14 0 22 6 22 16 0 6-3 10-8 12 7 2 11 7 11 14 0 11-9 16-23 16H30z"/></g><g fill="#8c2f1b"><path d="M42 31h8c5 0 8 2 8 6s-3 6-8 6h-8zM42 53h10c6 0 9 2 9 7s-3 7-9 7H42z"/></g>'],
   hollowmere: ['#12313f', '<path fill="#bfe3ea" d="M14 58c8-7 15-7 23 0s15 7 23 0 15-7 22 0v22H14z"/><circle cx="60" cy="32" r="13" fill="#ffd166"/>'],
   mosswork: ['#dfe8cf', '<g fill="#3f5b22"><circle cx="32" cy="58" r="17"/><circle cx="62" cy="60" r="15"/><circle cx="47" cy="42" r="18"/></g>'],
+  merrowfield: ['#33475b', '<g fill="#e8dcc0"><rect x="22" y="52" width="12" height="24" rx="3"/><rect x="42" y="38" width="12" height="38" rx="3"/><rect x="62" y="22" width="12" height="54" rx="3"/></g>'],
+  'tansy-hart': ['#f7e3a1', '<g fill="#c98a00"><circle cx="48" cy="26" r="10"/><circle cx="67" cy="40" r="10"/><circle cx="60" cy="63" r="10"/><circle cx="36" cy="63" r="10"/><circle cx="29" cy="40" r="10"/></g><circle cx="48" cy="47" r="11" fill="#5c3d00"/>'],
   oxbow: ['#1f5f8b', '<path fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" d="M26 22v24a22 22 0 0 0 44 0V22"/>'],
   fennimoor: ['#ef7d3b', '<path fill="#3a1600" d="M48 18c4 14 24 22 24 42a24 24 0 0 1-48 0c0-20 20-28 24-42z"/><path fill="#ef7d3b" d="M48 46c3 7 11 11 11 20a11 11 0 0 1-22 0c0-9 8-13 11-20z"/>'],
   'pennant-rye': ['#244c3a', '<path stroke="#f1e6c8" stroke-width="6" stroke-linecap="round" d="M28 18v62"/><path fill="#f1e6c8" d="M31 22l46 14-46 16z"/>'],

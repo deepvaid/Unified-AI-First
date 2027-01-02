@@ -122,6 +122,7 @@ const isStanding = ({ suspended, paused, log, wish }: Loose): boolean =>
 /** The partner's own company: details, team, papers, themes, accounts and links. */
 const isOffice = (value: Loose): boolean =>
   isListOf(value.themes, isTheme)
+  && (value.soldEarlier === undefined || typeof value.soldEarlier === 'number')
   && isListOf(value.accounts, (one) => areTexts(one, ['id', 'name', 'country', 'status', 'created']) && isObject(one.transfer) && areTexts(one.transfer, ['to', 'on']) && (one.transfer.status as string) in TRANSFER_MEANING)
   && isListOf(value.campaigns, (one) => areTexts(one, ['name', 'created']))
   && isObject(value.details) && areTexts(value.details, ['legalName', 'website', 'email', 'phone', 'address', 'city', 'country', 'taxNumber', 'bankEnding']) && (value.details.missingSince === undefined || isText(value.details.missingSince))
@@ -167,8 +168,9 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
 function asNow(book: PortalBook): PortalBook {
   const { changed, approvals } = book
   // The sample request for new terms was for a partner whose portal cannot be opened, so nobody could sign them.
-  const old = approvals?.find((one) => one.id === 'a6' && one.companyId === 'hollowmere' && !one.answer)
-  const sample = old && !approvals!.some((one) => one.companyId === 'dovetide' && one.what === 'terms') ? seedApprovals(new Date()).find((one) => one.id === 'a6') : undefined
+  // Later it offered 15%, which has been worse than the standard since that is the same at every tier.
+  const old = approvals?.find((one) => one.id === 'a6' && (one.companyId === 'hollowmere' || one.terms?.share === 0.15) && !one.answer)
+  const sample = old && !approvals!.some((one) => one !== old && one.companyId === 'dovetide' && one.what === 'terms') ? seedApprovals(new Date()).find((one) => one.id === 'a6') : undefined
   return {
     ...book,
     // The directory had two names.

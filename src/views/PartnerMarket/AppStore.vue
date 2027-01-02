@@ -1,21 +1,19 @@
 <script setup lang="ts">
-// The app store. Its front shows the most used app and the others by what a merchant wants done; a search, a
-// category or "See all" turns it into one list. What is chosen is in the address, so Back from an app returns to
+// The app store. Its front shows the three most used apps, the ones stores in the visitor's country use most, and every
+// app by what a merchant wants done; a search, a category or "See all" turns it into one list. What is chosen is in the address, so Back from an app returns to
 // the same list and a link can be shared.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerAppTile from '@/components/partners/PartnerAppTile.vue'
-import PartnerMark from '@/components/partners/PartnerMark.vue'
-import PartnerRating from '@/components/partners/PartnerRating.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
 import type { AppQuery, AppSort } from '@/partners/appStore'
-import { storePicture } from '@/partners/pictures'
 import { APP_SORTS, closestApps, everyApp, findApps, inAppStore, storeCategories, storeFront } from '@/partners/appStore'
 import type { PartnerApp } from '@/partners/apps'
-import { APP_CATEGORIES, appSlug, priceFrom, storesAt } from '@/partners/apps'
-import { ratingOf } from '@/partners/model'
+import { APP_CATEGORIES, appSlug, storesAt } from '@/partners/apps'
 import { inDirectory } from '@/partners/profile'
+import type { StoreCountry } from '@/partners/where'
+import { STORE_COUNTRIES, countryOf, topAppsIn } from '@/partners/where'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
 import { isReturning } from '@/router/scroll'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -35,12 +33,14 @@ const query = computed((): AppQuery => {
     sort: APP_SORTS.find((one) => one.value === sort)?.value ?? 'popular',
   }
 })
+/** The country somebody chose stays, whatever is asked next. */
+const inFull = computed(() => ({ query: { show: 'all', country: route.query.country } }))
 function ask(patch: Partial<AppQuery>) {
   const { text: words, category, free, sort } = { ...query.value, ...patch }
   // Clearing a search or a category from the front goes back to it; the list's own choices stay in the list.
   const inList = route.query.show === 'all' || 'free' in patch || 'sort' in patch
   // From the front it is a step of its own, so that Back returns to the front.
-  void router[atFront.value ? 'push' : 'replace']({ query: { ...(inList && { show: 'all' }), ...(words && { q: words }), ...(category && { category }), ...(free && { free: '1' }), ...(sort !== 'popular' && { sort }) } })
+  void router[atFront.value ? 'push' : 'replace']({ query: { country: route.query.country, ...(inList && { show: 'all' }), ...(words && { q: words }), ...(category && { category }), ...(free && { free: '1' }), ...(sort !== 'popular' && { sort }) } })
 }
 // The field keeps what is being typed; the address follows it.
 const text = ref<string | null>(query.value.text)
@@ -66,9 +66,16 @@ const front = computed(() => storeFront(network.apps))
 const goals = computed(() => front.value.goals.map((goal, i) => ({ ...goal, shown: goal.apps.slice(0, i < 2 ? 3 : 2) })))
 // The front and the list are one page to the router, which keeps the place: each opens at its top.
 watch(atFront, () => { if (!isReturning()) window.scrollTo({ top: 0 }) }, { flush: 'post' })
+const inWords = (name: StoreCountry) => (name.startsWith('United') ? `the ${name}` : name)
 const pageOf = (app: PartnerApp) => ({ name: 'PartnerAppPage', params: { slug: appSlug(app) } })
-/** What a store says about the most used app: its best review. */
-const praise = computed(() => [...(front.value.most?.app.reviews ?? [])].sort((a, b) => b.rating - a.rating)[0])
+const onTop = computed(() => new Set(front.value.top.map(({ app }) => app.id)))
+/** Where the visitor is, until another country is chosen. */
+const here = countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone)
+const country = computed({
+  get: () => STORE_COUNTRIES.find((name) => name === route.query.country) ?? here,
+  set: (name: StoreCountry) => void router.replace({ query: { ...route.query, country: name === here ? undefined : name } }),
+})
+const nearby = computed(() => topAppsIn(network.apps, country.value))
 const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDirectory(profile)).length)
 </script>
 
@@ -88,45 +95,42 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
     <p class="d-sr-only" role="status">{{ atFront ? '' : says }}</p>
 
     <template v-if="atFront">
-      <section v-if="front.most" class="store-most" aria-labelledby="store-most">
-        <div class="store-most__words">
-          <p class="store-most__why">Used by more stores than any other app</p>
-          <div class="store-most__name">
-            <PartnerMark :look="front.most.app.look" />
-            <div>
-              <h2 id="store-most">{{ front.most.app.name }}</h2>
-              <PartnerRating v-if="ratingOf(front.most.app.reviews)" :average="ratingOf(front.most.app.reviews)!.average" :count="ratingOf(front.most.app.reviews)!.count" />
-            </div>
-          </div>
-          <p class="store-most__line">{{ front.most.app.summary }}</p>
-          <blockquote v-if="praise">“{{ praise.text }}”<cite>{{ praise.store }}</cite></blockquote>
-          <div class="store-most__do">
-            <v-btn color="primary" :to="pageOf(front.most.app)">See the app</v-btn>
-            <span>{{ priceFrom(front.most.app.plans) }} · {{ storesAt(front.most.app).toLocaleString('en-US') }} stores</span>
-          </div>
-        </div>
-        <img :src="storePicture(front.most.app)" :alt="`${front.most.app.name} at work in a store`" class="store-most__picture" width="640" height="400">
-      </section>
-
       <div class="store-goals">
+        <section v-if="front.top.length" class="store-goal">
+          <header><h2>Top apps</h2><p>What stores use most</p></header>
+          <ul class="store-tiles store-tiles--three">
+            <li v-for="({ app }, i) in front.top" :key="app.id"><PartnerAppTile :app="app" :density="i ? 'compact' : 'default'" :stores="storesAt(app)" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
+          </ul>
+        </section>
+
+        <section v-if="nearby.length" class="store-goal store-near">
+          <header>
+            <div><h2>Top apps in {{ inWords(country) }}</h2><p>What stores there use most</p></div>
+            <v-select v-model="country" :items="[...STORE_COUNTRIES]" aria-label="Country" hide-details />
+          </header>
+          <ol class="store-tiles">
+            <li v-for="{ app, stores } in nearby" :key="app.id"><PartnerAppTile :app="app" shows="none" :stores="stores" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
+          </ol>
+        </section>
+
         <section v-for="goal in goals.slice(0, 2)" :key="goal.title" class="store-goal">
-          <header><h2>{{ goal.title }}</h2><p>{{ goal.line }}<RouterLink v-if="goal.apps.length > goal.shown.length" :to="{ query: { show: 'all' } }" class="mp-link">{{ goal.apps.length - goal.shown.length }} more</RouterLink></p></header>
-          <ul class="store-tiles" :class="{ 'store-tiles--two': goal.shown.length < 3 }">
-            <li v-for="{ app } in goal.shown" :key="app.id"><PartnerAppTile :app="app" :density="goal.shown.length < 3 ? 'default' : 'compact'" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
+          <header><h2>{{ goal.title }}</h2><p>{{ goal.line }}<RouterLink v-if="goal.apps.length > goal.shown.length" :to="inFull" class="mp-link">{{ goal.apps.length - goal.shown.length }} more</RouterLink></p></header>
+          <ul class="store-tiles" :class="goal.shown.length < 3 ? 'store-tiles--two' : 'store-tiles--three'">
+            <li v-for="{ app } in goal.shown" :key="app.id"><PartnerAppTile :app="app" :shows="onTop.has(app.id) ? 'inside' : 'store'" :density="goal.shown.length < 3 ? 'default' : 'compact'" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
           </ul>
         </section>
 
         <div class="store-pair">
           <section v-for="goal in goals.slice(2)" :key="goal.title" class="store-goal">
-            <header><h2>{{ goal.title }}</h2><p>{{ goal.line }}<RouterLink v-if="goal.apps.length > goal.shown.length" :to="{ query: { show: 'all' } }" class="mp-link">{{ goal.apps.length - goal.shown.length }} more</RouterLink></p></header>
+            <header><h2>{{ goal.title }}</h2><p>{{ goal.line }}<RouterLink v-if="goal.apps.length > goal.shown.length" :to="inFull" class="mp-link">{{ goal.apps.length - goal.shown.length }} more</RouterLink></p></header>
             <ul class="store-tiles store-tiles--two">
-              <li v-for="{ app } in goal.shown" :key="app.id"><PartnerAppTile :app="app" density="compact" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
+              <li v-for="{ app } in goal.shown" :key="app.id"><PartnerAppTile :app="app" :shows="onTop.has(app.id) ? 'inside' : 'store'" density="compact" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
             </ul>
           </section>
         </div>
       </div>
 
-      <div class="store-all"><v-btn variant="outlined" :active="false" :to="{ query: { show: 'all' } }">See all {{ total }} apps in one list</v-btn></div>
+      <div class="store-all"><v-btn variant="outlined" :active="false" :to="inFull">See all {{ total }} apps in one list</v-btn></div>
 
       <section class="store-agency" aria-labelledby="store-agency">
         <img src="/partners/people/agency-visit.jpg" alt="A shop owner and a designer look at a laptop together on the shop's counter" width="1600" height="1073" loading="lazy">
@@ -140,7 +144,7 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
 
     <template v-else>
       <div class="pm-found">
-        <span class="store-says"><span aria-hidden="true">{{ says }}</span><RouterLink :to="{ name: 'PartnerAppStore' }" class="mp-link">Back to the start</RouterLink></span>
+        <span class="store-says"><span aria-hidden="true">{{ says }}</span><RouterLink :to="{ name: 'PartnerAppStore', query: { country: route.query.country } }" class="mp-link">Back to the start</RouterLink></span>
         <v-select v-if="shown.length > 1 && !closest.length" :model-value="query.sort" :items="APP_SORTS" aria-label="Sort apps" class="pm-sort" hide-details @update:model-value="(sort: AppSort) => ask({ sort })" />
       </div>
 
@@ -149,7 +153,7 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
       </ul>
       <template v-else>
         <v-card flat border rounded="lg">
-          <MpEmptyState icon="search" title="No app fits that" description="Try fewer words, another category, or all plans." :action-label="narrowed ? 'Show all apps' : undefined" @action="router.replace({ query: { show: 'all' } })" />
+          <MpEmptyState icon="search" title="No app fits that" description="Try fewer words, another category, or all plans." :action-label="narrowed ? 'Show all apps' : undefined" @action="router.replace(inFull)" />
         </v-card>
         <section v-if="total" class="store-goal">
           <header><h2>What most stores use</h2></header>
@@ -186,89 +190,9 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
   gap: var(--mp-space-12);
 }
 
-.store-most {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-component-card-radius);
-  background: var(--surface-primary);
-  color: var(--on-surface);
-}
-
-.store-most__words {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--mp-space-16);
-  padding: var(--mp-space-32) var(--mp-space-40);
-
-  p {
-    margin: 0;
-  }
-}
-
-.store-most__why {
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-13);
-}
-
-.store-most__name {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-14);
-
-  h2 {
-    margin: 0;
-    font-size: var(--mp-fontSize-24);
-    font-weight: var(--mp-fontWeight-semibold);
-    letter-spacing: var(--mp-letterSpacing-tight);
-    line-height: 1.25;
-  }
-}
-
-.store-most__line {
-  font-size: var(--mp-fontSize-16);
-  text-wrap: pretty;
-}
-
-.store-most blockquote {
-  margin: 0;
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-14);
-  text-wrap: pretty;
-
-  cite {
-    display: block;
-    margin-top: var(--mp-space-4);
-    font-size: var(--mp-fontSize-13);
-    font-style: normal;
-  }
-}
-
-.store-most__do {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-12) var(--mp-space-16);
-  margin-top: var(--mp-space-4);
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-13);
-}
-
-.store-most__picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* What is cut off is the photo, not the app's screen at its right. */
-  object-position: 100% 50%;
-}
-
 .store-goals {
   display: grid;
   gap: var(--mp-space-48);
-  margin-top: var(--mp-space-16);
 }
 
 .store-goal header {
@@ -300,6 +224,27 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A list of names, in one frame with the country they are for. */
+.store-near {
+  padding: var(--mp-space-24);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-card-radius);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mp-space-12);
+  }
+
+  .v-input {
+    flex: 0 1 var(--mp-component-menu-minWidth);
+  }
 }
 
 .store-tiles--two {
@@ -361,18 +306,14 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .store-most,
+  /* Three stay side by side: in two columns the third stands alone beside a hole. */
+  .store-tiles--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .store-pair,
   .store-agency {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .store-most__picture {
-    order: -1;
-  }
-
-  .store-most__words {
-    padding: var(--mp-space-24);
   }
 
   .store-agency {

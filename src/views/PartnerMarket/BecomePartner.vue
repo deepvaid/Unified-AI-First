@@ -15,7 +15,7 @@ import { APPLICANT_INDUSTRIES, PARTNER_TERMS, REGIONS, TYPE_MEANING, application
 import type { PartnerType } from '@/partners/model'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS } from '@/partners/model'
 import { COUNTRIES } from '@/partners/profile'
-import { ADVISOR_COMMISSION, commissionText, percent, termsOf } from '@/partners/rates'
+import { ADVISOR_COMMISSION, COUNTED_ONCE, OWN_TERMS_ABOVE, commissionText, keepText, percent, termsOf } from '@/partners/rates'
 import type { TermRow } from '@/partners/terms'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -47,7 +47,7 @@ const rows = computed((): TermRow[] => {
   return [
     ...(types.includes('agency') ? [{ label: 'Commission', text: commission, note: `${types.includes('advisor') ? 'As an agency you earn this, in place of what a Trusted Advisor earns. ' : ''}More at higher tiers, up to ${commissionText(top)}` }]
       : types.includes('advisor') ? [{ label: 'Commission', text: `${commission}, or $${ADVISOR_COMMISSION.once} once` }] : []),
-    ...(types.includes('app') ? [{ label: 'Your part of app sales', text: `${percent(1 - first.share)} of what stores pay`, note: `More at higher tiers, up to ${percent(1 - top.share)}. A proposal, not decided yet.` }] : []),
+    ...(types.includes('app') ? [{ label: 'Your part of app sales', text: keepText(first), note: `${COUNTED_ONCE} The same at every tier. ${OWN_TERMS_ABOVE}` }] : []),
   ]
 })
 

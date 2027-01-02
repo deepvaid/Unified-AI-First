@@ -13,7 +13,8 @@ import {
   approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, canApprove, changedParts, checkState, daysBetween, daysText, daysToWin, moveReferral, personChecks,
   pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, sentOn, setHidden, setSeen, startTesting, suggestedRequests, waitsOf, withMaropost,
 } from '../../src/partners/maropost.ts'
-import { ratingOf, slugOf } from '../../src/partners/model.ts'
+import type { Sender } from '../../src/partners/model.ts'
+import { SENDERS, ratingOf, refersCustomers, senderOf, slugOf } from '../../src/partners/model.ts'
 import { inDirectory, lastAnswer, profileState, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { VISITOR, monthlyCharge, planOf, reviewProblems, startingInstalls, visitorReview, withStore, withVisitorReview } from '../../src/partners/visitor.ts'
@@ -390,6 +391,16 @@ test('the funnel counts who got at least that far', () => {
   assert.equal(funnel[2]!.share, Math.round((funnel[2]!.count / funnel[1]!.count) * 100))
   assert.ok(daysToWin(all)! > 0)
   assert.deepEqual(referralFunnel([]).map((step) => step.share), [null, 0, 0, 0])
+})
+
+test('agencies and Trusted Advisors have a funnel of their own, and every customer is in one of them', () => {
+  const of = (key: Sender) => everyone.filter(({ company }) => refersCustomers(company) && senderOf(company) === key)
+  const [agency, advisor] = SENDERS.map(({ key }) => of(key).flatMap(({ record }) => record.referrals))
+  assert.equal(agency!.length + advisor!.length, everyone.flatMap(({ record }) => record.referrals).length)
+  assert.ok(advisor!.length >= 10 && referralFunnel(advisor!).every((step) => step.count > 0))
+  const both = ALL_PARTNERS.find(({ types }) => types.includes('agency') && types.includes('advisor'))!
+  assert.equal(senderOf(both), 'agency', 'it earns as one')
+  for (const { company, record } of of('advisor')) assert.deepEqual([termsOf(company).commission, termsOf(company).months, record.profile], [0.1, 12, null], company.name)
 })
 
 test('what Maropost owes its partners is the sum of their statements', () => {

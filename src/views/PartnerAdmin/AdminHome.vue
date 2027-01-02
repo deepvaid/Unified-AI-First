@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Where the partner team starts: what waits for it and for how long, then both funnels (MEI-581), apps from sent to
-// live and customers from submitted to live, and what this month comes to.
+// Where the partner team starts: what waits for it and for how long, and what this month comes to. Then three funnels
+// (MEI-581): apps from sent to live, and customers from submitted to live, those of agencies apart from those of Trusted Advisors.
 import { computed } from 'vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
 import { sumOf } from '@/partners/earnings'
-import { RATES_NOTE } from '@/partners/rates'
+import { SENDERS, senderOf } from '@/partners/model'
+import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, RATES_NOTE, commissionText, percent, small } from '@/partners/rates'
 import { appFunnel, daysText, daysToWin, referralFunnel } from '@/partners/maropost'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -29,9 +30,20 @@ function longest({ waits, every }: (typeof admin.queues)[number]): string {
 const partnerRoute = (companyId: string) => ({ name: 'PartnerAdminPartner', params: { companyId } })
 const raise = computed(() => admin.toRaise.map(({ company, tier }) => `${company.name} to ${tier}`))
 const total = computed(() => admin.queues.reduce((sum, queue) => sum + queue.every.length, 0) + raise.value.length)
-const referrals = computed(() => network.referrals.map((one) => one.referral))
-const usual = computed(() => daysToWin(referrals.value))
-const month = computed(() => admin.accounts.map((account) => account.statements[account.statements.length - 1]!))
+/** What each of them earns, as they are paid differently. */
+const EARNS = {
+  agency: `Earn ${percent(AGENCY_COMMISSION[0].rate)} to ${percent(AGENCY_COMMISSION[AGENCY_COMMISSION.length - 1]!.rate)}, by tier`,
+  advisor: `Earn $${ADVISOR_COMMISSION.once} once, or ${commissionText({ commission: ADVISOR_COMMISSION.rate, months: ADVISOR_COMMISSION.months })}`,
+}
+const senders = computed(() => SENDERS.map(({ key, label }) => {
+  const sent = network.referrals.filter(({ company }) => senderOf(company) === key).map((one) => one.referral)
+  const usual = daysToWin(sent)
+  return { key, title: `Customers from ${key === 'agency' ? label.toLowerCase() : label}`, steps: referralFunnel(sent), usual: usual === null ? 'None won yet' : `Usually ${usual} days from submitted to won`, earns: EARNS[key] }
+}))
+const months = computed(() => admin.accounts.map(({ company, statements }) => ({ company, now: statements[statements.length - 1]! })))
+const month = computed(() => months.value.map((one) => one.now))
+/** What agencies and Trusted Advisors earned apart. */
+const commissions = computed(() => SENDERS.map(({ key }) => ({ key, label: key === 'agency' ? 'Agency commission' : 'Advisor commission', amount: sumOf(months.value.filter(({ company }) => senderOf(company) === key).map((one) => one.now), 'commission') })))
 </script>
 
 <template>
@@ -60,7 +72,7 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
           <dl class="mp-label-value mp-label-value--inline month-money">
             <div><dt>Stores paid for apps</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'sales')) }}</dd></div>
             <div><dt>Our share</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'maropostShare')) }}</dd></div>
-            <div><dt>Commission</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'commission')) }}</dd></div>
+            <div v-for="one in commissions" :key="one.key"><dt>{{ one.label }}</dt><dd class="pp-number">{{ formatCurrency(one.amount) }}</dd></div>
             <div><dt>To pay out</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'total')) }}</dd></div>
           </dl>
           <template #footer><p class="text-caption text-medium-emphasis mb-0">{{ RATES_NOTE }}</p></template>
@@ -68,14 +80,14 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
       </div>
     </div>
 
-    <div class="pp-two">
-      <MpWidgetCard title="Apps, from sent to live" :subtitle="admin.figures.daysToApprove === null ? 'None approved yet' : `Usually ${admin.figures.daysToApprove} days from sent to approved`">
-        <template #actions><v-btn variant="text" color="primary" class="text-none" :to="{ name: 'PartnerAdminApps' }">See apps</v-btn></template>
-        <PartnerFunnel :steps="appFunnel(network.apps.map((one) => one.app))" first="All apps sent" />
+    <div class="funnels">
+      <MpWidgetCard title="Apps" :subtitle="admin.figures.daysToApprove === null ? 'None approved yet' : `Usually ${admin.figures.daysToApprove} days from sent to approved`">
+        <PartnerFunnel :steps="appFunnel(network.apps.map((one) => one.app))" />
+        <template #footer><p class="funnels__foot">We keep {{ percent(APP_SHARE.rate) }} after the first $1 million <RouterLink :to="{ name: 'PartnerAdminApps' }" class="mp-link">See apps</RouterLink></p></template>
       </MpWidgetCard>
-      <MpWidgetCard title="Customers our partners sent" :subtitle="usual === null ? 'None won yet' : `Usually ${usual} days from submitted to won`">
-        <template #actions><v-btn variant="text" color="primary" class="text-none" :to="{ name: 'PartnerAdminSubmissions' }">See submissions</v-btn></template>
-        <PartnerFunnel :steps="referralFunnel(referrals)" first="All submissions" />
+      <MpWidgetCard v-for="one in senders" :key="one.key" :title="one.title" :subtitle="one.usual">
+        <PartnerFunnel :steps="one.steps" />
+        <template #footer><p class="funnels__foot">{{ one.earns }} <RouterLink :to="{ name: 'PartnerAdminSubmissions', query: { from: one.key } }" class="mp-link" :aria-label="`See ${small(one.title)}`">See customers</RouterLink></p></template>
       </MpWidgetCard>
     </div>
   </div>
@@ -83,6 +95,24 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
 
 <style scoped lang="scss">
 @use '../PartnerPortal/portal';
+
+/* Three ways to grow, side by side; under each other where a row of one would not fit. */
+.funnels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--mp-component-card-gap);
+}
+
+.funnels__foot {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mp-space-4) var(--mp-space-12);
+  margin: 0;
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
+}
 
 /* Amounts line up by their last digit. */
 .month-money dd {

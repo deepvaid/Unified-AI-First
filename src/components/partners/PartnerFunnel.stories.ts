@@ -8,15 +8,15 @@ const meta = {
   title: 'Product/Partners/PartnerFunnel',
   component: PartnerFunnel,
   tags: ['autodocs'],
-  decorators: [constrain('wide')],
-  args: { steps: referralFunnel(seedRecord('quillmark', new Date()).referrals), first: 'All you sent' },
+  decorators: [constrain('compact')],
+  args: { steps: referralFunnel(seedRecord('quillmark', new Date()).referrals) },
   parameters: {
     docs: {
       description: {
         component: `
 ## Overview
-How many customers or apps got at least as far as each stage, and which share of the stage before went on. The bars are
-drawn against the first stage.
+How many customers or apps got at least as far as each stage, a row each, and which share of the stage before that is. The
+bars are drawn against the first stage. Narrow enough for three side by side.
 `,
       },
     },
@@ -30,7 +30,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 /** The apps of one partner, from sent to live. */
-export const Apps: Story = { args: { steps: appFunnel(seedRecord('quillmark', new Date()).apps), first: 'All apps sent' } }
+export const Apps: Story = { args: { steps: appFunnel(seedRecord('quillmark', new Date()).apps) } }
 
 /** Nothing was sent yet. */
 export const Nothing: Story = { args: { steps: referralFunnel([]) } }
