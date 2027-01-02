@@ -11,6 +11,9 @@ export interface ChosenCustomer {
   company?: string
 }
 
+/** A company chosen by name, with its locations. What it gets is the company's: it does not follow a buyer into their other companies. */
+export interface ChosenCompany { id: string; name: string }
+
 /** What the page asks: everyone has to be picked, so that leaving the rest empty never means it. */
 export interface WhoFor {
   everyone: boolean
@@ -18,6 +21,7 @@ export interface WhoFor {
   operator: string
   /** The contact list, tag or group; '' for none. */
   value: string
+  companies: ChosenCompany[]
   customers: ChosenCustomer[]
 }
 
@@ -26,24 +30,25 @@ export interface KeptAudience {
   audienceAttribute: string
   audienceOperator: string
   audienceValue: string
+  companies?: ChosenCompany[]
   customers?: ChosenCustomer[]
 }
 
-export const isForEveryone = (kept: KeptAudience): boolean => !kept.audienceValue && !kept.customers?.length
+export const isForEveryone = (kept: KeptAudience): boolean => !kept.audienceValue && !kept.companies?.length && !kept.customers?.length
 
 export const whoForOf = (kept: KeptAudience): WhoFor => ({
-  everyone: isForEveryone(kept), attribute: kept.audienceAttribute, operator: kept.audienceOperator, value: kept.audienceValue, customers: [...(kept.customers ?? [])],
+  everyone: isForEveryone(kept), attribute: kept.audienceAttribute, operator: kept.audienceOperator, value: kept.audienceValue, companies: [...(kept.companies ?? [])], customers: [...(kept.customers ?? [])],
 })
 /** Everyone leaves nobody named. */
 export const keptAudience = (who: WhoFor): Required<KeptAudience> => ({
-  audienceAttribute: who.attribute, audienceOperator: who.operator, audienceValue: who.everyone ? '' : who.value.trim(), customers: who.everyone ? [] : [...who.customers],
+  audienceAttribute: who.attribute, audienceOperator: who.operator, audienceValue: who.everyone ? '' : who.value.trim(), companies: who.everyone ? [] : [...who.companies], customers: who.everyone ? [] : [...who.customers],
 })
 /** A new one starts with people to choose: never with everyone. */
-export const blankWhoFor = (): WhoFor => ({ everyone: false, attribute: 'Contact Lists', operator: 'Equal', value: '', customers: [] })
+export const blankWhoFor = (): WhoFor => ({ everyone: false, attribute: 'Contact Lists', operator: 'Equal', value: '', companies: [], customers: [] })
 
-export const NOBODY_CHOSEN = 'Choose a contact list or a customer. If these prices are for every shopper, pick “Everyone”.'
+export const NOBODY_CHOSEN = 'Choose a contact list, a company or a customer. If these prices are for every shopper, pick “Everyone”.'
 /** What is missing before it can be kept, as a draft too: kept with nobody, it would be everyone's. */
-export const whoForProblem = (who: WhoFor): string => (!who.everyone && !who.value.trim() && !who.customers.length ? NOBODY_CHOSEN : '')
+export const whoForProblem = (who: WhoFor): string => (!who.everyone && !who.value.trim() && !who.companies.length && !who.customers.length ? NOBODY_CHOSEN : '')
 
 /* ── Customers by name ── */
 
@@ -109,7 +114,7 @@ export const canChooseCustomers = (plan: CommercePlan): boolean => plan === 'pro
 
 /** After a move to a lower plan: customers are still named, and get nothing by it. With nobody else named, the list is for no one: never for everyone. */
 export type WaitingOnPlan = 'no' | 'customers' | 'all'
-export const waitingOnPlan = (kept: KeptAudience, allowed: boolean): WaitingOnPlan => (allowed || !kept.customers?.length ? 'no' : kept.audienceValue ? 'customers' : 'all')
+export const waitingOnPlan = (kept: KeptAudience, allowed: boolean): WaitingOnPlan => (allowed || !kept.customers?.length ? 'no' : kept.audienceValue || kept.companies?.length ? 'customers' : 'all')
 
 /* ── In words ── */
 
@@ -118,16 +123,23 @@ const RULE_NAMES: Record<string, [is: string, not: string]> = { 'Contact Lists':
 /** As it reads inside a sentence: "everyone, guests too", "contact list Business accounts, or 3 customers". */
 export function whoForPhrase(kept: KeptAudience): string {
   if (isForEveryone(kept)) return 'everyone, guests too'
-  const { audienceAttribute: attribute, audienceOperator: operator, audienceValue: value, customers = [] } = kept
+  const { audienceAttribute: attribute, audienceOperator: operator, audienceValue: value, companies = [], customers = [] } = kept
   const rule = value && `${(RULE_NAMES[attribute] ?? [attribute.toLowerCase(), `not ${attribute.toLowerCase()}`])[operator === 'Equal' ? 0 : 1]} ${value}`
   const people = customers.length && (customers.length === 1 ? customers[0]!.name : countText(customers.length))
-  return [rule, people].filter(Boolean).join(', or ')
+  const firms = companies.length && (companies.length === 1 ? companies[0]!.name : `${companies.length} companies`)
+  return [rule, firms, people].filter(Boolean).join(', or ')
 }
 /** The same, on its own. */
 export function whoForText(kept: KeptAudience): string {
   const text = whoForPhrase(kept)
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** Whether somebody buying for a company is buying for one of those chosen: the company itself, or a location of it. */
+export const isForCompany = (companies: readonly ChosenCompany[] | undefined, buyingFor: readonly string[] | undefined): boolean => !!companies?.some(({ id }) => buyingFor?.includes(id))
+/** A company as it is matched: itself, and the business it is a location of. */
+export const companyKeys = (company: { id: string; parentId?: string } | null | undefined): string[] => (company ? [company.id, ...(company.parentId ? [company.parentId] : [])] : [])
+export const areCompanies = (value: unknown): value is ChosenCompany[] => Array.isArray(value) && value.every((one: Partial<ChosenCompany> | null) => !!one && typeof one.id === 'string' && typeof one.name === 'string')
 
 export const areCustomers = (value: unknown): value is ChosenCustomer[] =>
   Array.isArray(value) && value.every((one: Partial<ChosenCustomer> | null) => !!one && typeof one.id === 'number' && typeof one.name === 'string' && typeof one.email === 'string' && (one.company === undefined || typeof one.company === 'string'))

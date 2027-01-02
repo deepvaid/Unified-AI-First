@@ -1,8 +1,9 @@
 import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, priceListFor, priceListsFor } from '@/b2b/pricing'
-import type { PriceListMatch } from '@/b2b/pricing'
+import type { PriceListMatch, PriceShopper } from '@/b2b/pricing'
 import { visibleTo } from '@/b2b/productAccess'
+import { companyKeys } from '@/b2b/whoFor'
 import { pricesShownTo } from '@/b2b/settings'
 import { exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxLine, taxStanding } from '@/b2b/tax'
 import type { StoreTax } from '@/b2b/tax'
@@ -54,13 +55,19 @@ export function taxLeftOut(channelId: string): StoreTax | undefined {
   return tax && buyer && showsWithoutTax(tax, trade.settingsFor(channelId), trade.taxDecisionFor(buyer.company)) ? tax : undefined
 }
 
+/** Whoever is signed in, as price lists and product access are matched: by email, customer group and the company they buy for. */
+function buyingAs(channelId: string, email: string | null): PriceShopper {
+  const buyer = email ? tradeBuyerOn(channelId) : undefined
+  return { email, group: buyer?.customerGroup ?? null, companies: companyKeys(buyer?.company) }
+}
+
 /** Who is shopping, and where, as a price list is matched (src/b2b/pricing.ts). */
 function shopping(channelId: string) {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   const lists = useProductExtrasStore().pricingConfigurations
   if (!channel || !lists.length) return null
   const email = useStorefrontShopperStore().emailFor(channelId)
-  return [lists, { id: channel.id, name: channel.name }, { email, group: email ? tradeBuyerOn(channelId)?.customerGroup : null }, localMinuteKey(Date.now()), customersByNameIn(channel.accountId)] as const
+  return [lists, { id: channel.id, name: channel.name }, buyingAs(channelId, email), localMinuteKey(Date.now()), customersByNameIn(channel.accountId)] as const
 }
 
 /**
@@ -81,7 +88,7 @@ export function productsSeenOn<T extends { id: number; collections: string[] }>(
   if (!rules.some(({ status }) => status === 'Active')) return products
   const email = useStorefrontShopperStore().emailFor(channelId)
   const account = useSalesChannelsStore().channels.find((c) => c.id === channelId)?.accountId
-  return visibleTo(products, rules, { email, group: email ? tradeBuyerOn(channelId)?.customerGroup : null }, !!account && customersByNameIn(account))
+  return visibleTo(products, rules, buyingAs(channelId, email), !!account && customersByNameIn(account))
 }
 
 /** The percentage a shopper's own price list takes off a store's prices; 0 without one, and for a guest. */

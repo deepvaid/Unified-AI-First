@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { KeptAudience, WhoFor } from '../../src/b2b/whoFor.ts'
 import {
-  addCustomers, areCustomers, asCustomer, blankWhoFor, canChooseCustomers, findCustomers, isChosen, isForEveryone, keptAudience, readEmails, removeCustomers, waitingOnPlan, whoForOf, whoForProblem, whoForText,
+  addCustomers, areCustomers, asCustomer, blankWhoFor, canChooseCustomers, companyKeys, findCustomers, isChosen, isForEveryone, keptAudience, readEmails, removeCustomers, waitingOnPlan, whoForOf, whoForProblem, whoForText,
 } from '../../src/b2b/whoFor.ts'
 import type { TradePriceList } from '../../src/b2b/pricing.ts'
 import { linePriceList, planPriceOf, priceListFor, priceListsFor, termsOf, tradeDiscountFor } from '../../src/b2b/pricing.ts'
@@ -165,4 +165,18 @@ test('an order line keeps the price list as it was', () => {
   contract.title = 'Renamed'
   assert.deepEqual(line, { title: 'Contract', pct: 30, usualPrice: '64.99', forCustomer: true })
   assert.deepEqual(linePriceList(lineNow([wholesale], { group: 'Wholesale' }, '10.00')!, '10.00'), { title: 'Wholesale', pct: 25, usualPrice: '10.00' })
+})
+
+test('a price agreed with a company stays with it, at every location, whoever buys', () => {
+  const agreed = list('Northside prices', { companies: [{ id: 'co-1', name: 'Northside' }], percentage: 30 })
+  const shopper = (id: string, parentId?: string) => ({ email: 'olivia.brown@example.com', group: 'Wholesale', companies: companyKeys({ id, parentId }) })
+  const by = (who: ReturnType<typeof shopper>) => priceListFor([agreed], STORE, who, NOW)?.pct ?? 0
+  assert.equal(by(shopper('co-1')), 30)
+  assert.equal(by(shopper('co-1-43017', 'co-1')), 30)
+  assert.equal(by(shopper('co-2')), 0)
+  assert.equal(isForEveryone(agreed), false)
+  assert.equal(whoForText(kept({ companies: agreed.companies, customers: [olivia] })), 'Northside, or Olivia Brown')
+  assert.equal(whoForProblem(who({ companies: agreed.companies! })), '')
+  // A lower plan takes away customers by name, not companies.
+  assert.equal(waitingOnPlan(kept({ companies: agreed.companies, customers: [olivia] }), false), 'customers')
 })

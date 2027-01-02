@@ -7,8 +7,8 @@ import type { InstallChannel } from '@/storefront/demoStores/install'
 import { priceListIsFor } from '@/b2b/pricing'
 import { areItems } from '@/b2b/quantity'
 import type { ItemPricing } from '@/b2b/quantity'
-import { areCustomers, asCustomer } from '@/b2b/whoFor'
-import type { ChosenCustomer } from '@/b2b/whoFor'
+import { areCompanies, areCustomers, asCustomer } from '@/b2b/whoFor'
+import type { ChosenCompany, ChosenCustomer } from '@/b2b/whoFor'
 import { contactFact } from '@/business/contacts'
 import { keepPerChannel } from './demoKeep'
 import { keepOwnRows } from './ownRows'
@@ -166,6 +166,8 @@ export interface PricingConfiguration {
   audienceValue: string
   /** Chosen by name, beside the audience: whoever fits either one gets the price (src/b2b/whoFor.ts). */
   customers?: ChosenCustomer[]
+  /** Companies chosen by name, with their locations. */
+  companies?: ChosenCompany[]
   /** Products with prices by quantity or pack sizes of their own (src/b2b/quantity.ts). */
   items?: ItemPricing[]
   startDate: string
@@ -185,6 +187,7 @@ export interface PricingInput {
   audienceAttribute: string
   audienceOperator: string
   audienceValue: string
+  companies?: ChosenCompany[]
   customers?: ChosenCustomer[]
   items?: ItemPricing[]
   startDate: string
@@ -299,7 +302,7 @@ function isPriceListArray(value: unknown): value is PricingConfiguration[] {
     !!p && typeof p.id === 'number' && typeof p.title === 'string' && typeof p.salesChannel === 'string'
     && typeof p.audienceAttribute === 'string' && typeof p.audienceOperator === 'string' && typeof p.audienceValue === 'string'
     && typeof p.startDate === 'string' && typeof p.endDate === 'string' && typeof p.adjustment === 'string'
-    && typeof p.percentage === 'number' && typeof p.status === 'string' && (p.customers === undefined || areCustomers(p.customers)) && (p.items === undefined || areItems(p.items)))
+    && typeof p.percentage === 'number' && typeof p.status === 'string' && (p.customers === undefined || areCustomers(p.customers)) && (p.companies === undefined || areCompanies(p.companies)) && (p.items === undefined || areItems(p.items)))
 }
 
 /** Customers of the demo shop, as somebody chose them by name (src/business/contacts.ts). */

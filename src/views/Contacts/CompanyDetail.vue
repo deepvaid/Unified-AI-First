@@ -15,6 +15,7 @@ import { INVITE_DAYS } from '@/b2b/companyImport'
 import { companyDocuments, companyHistory, companyStatus, companyWaiting } from '@/b2b/companies'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { visibleTo } from '@/b2b/productAccess'
+import { companyKeys } from '@/b2b/whoFor'
 import { customersByNameIn } from '@/composables/useCommercePlan'
 import { catalogFor } from '@/storefront/catalog'
 import { placedOn } from '@/storefront/shopperOrders'
@@ -87,7 +88,7 @@ const sees = computed(() => {
   if (!c) return null
   const all = catalogFor(commerce.products, c.channelId, true)
   const rules = trade.accessFor(c.channelId)
-  const theirs = visibleTo(all, rules, { group: c.customerGroup, email: trade.members(c)[0]?.email }, customersByNameIn(accountId.value))
+  const theirs = visibleTo(all, rules, { group: c.customerGroup, companies: companyKeys(c), email: trade.members(c)[0]?.email }, customersByNameIn(accountId.value))
   const everybody = new Set(visibleTo(all, rules, {}).map(({ id }) => id))
   return { all: all.length, theirs: theirs.length, own: theirs.filter(({ id }) => !everybody.has(id)).length }
 })
