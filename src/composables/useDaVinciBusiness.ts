@@ -3,7 +3,7 @@ import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { listed, type JobTools } from '@/composables/useDaVinciGoods'
 import { applicantName, applicationNumber, businessName, daysWaiting, isOpen, statusLabel as applicationStatus, type TradeApplication } from '@/b2b/applications'
-import { invoiceDate, invoiceStatus, isUnpaid, termsLabels, type Invoice } from '@/b2b/invoices'
+import { amountNow, invoiceDate, invoiceStatus, isUnpaid, termsLabels, type Invoice } from '@/b2b/invoices'
 import { applicationSaid, invoiceSaid, inviteSaid, listAbout, type AccountsAsk, type BusinessAsk, type InvoiceState } from '@/davinci/jobs/business'
 import type { JobAct, JobCardProps, JobItem, JobRow } from '@/davinci/jobs/card'
 import { dayIn, isSubscriptionAbout, shifted, subscriptionSaid, type SubscriptionAsk, type SubscriptionFilter, type SubscriptionNamed, type SubscriptionStart } from '@/davinci/jobs/subscriptions'
@@ -419,10 +419,10 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   const openInvoice = (invoice: Invoice): JobAct => ({ kind: 'open-page', routeName: 'TradeInvoices', query: { invoice: `${invoice.channelId}:${invoice.orderId}` } })
   const invoiceRow = (invoice: Invoice): JobItem => ({
     id: `invoice:${invoice.channelId}:${invoice.orderId}`, title: companyName(invoice), subtitle: [invoice.number, orderNumber(invoice), isUnpaid(invoice) ? `due ${invoiceDate(invoice.due)}` : ''].filter(Boolean).join(' · '),
-    statuses: [{ status: stateOf(invoice), type: 'invoice' }], act: openInvoice(invoice), figure: formatMoney(invoice.amount),
+    statuses: [{ status: stateOf(invoice), type: 'invoice' }], act: openInvoice(invoice), figure: formatMoney(amountNow(invoice)),
   })
   /** One sum for each currency: they are never added up. */
-  const total = (invoices: readonly Invoice[]): string => listed([...new Set(invoices.map(({ amount }) => amount.currency))].map((currency) => formatMoney(sum(invoices.filter(({ amount }) => amount.currency === currency).map(({ amount }) => amount), currency))))
+  const total = (invoices: readonly Invoice[]): string => listed([...new Set(invoices.map(({ amount }) => amount.currency))].map((currency) => formatMoney(sum(invoices.filter(({ amount }) => amount.currency === currency).map(amountNow), currency))))
   const fitsState = (invoice: Invoice, state: InvoiceState | undefined) => !state || (state === 'unpaid' ? isUnpaid(invoice) : stateOf(invoice) === state)
   const ofCompany = (invoice: Invoice, said: string) => isCalled(said, companyName(invoice))
   function listInvoices(ask: Extract<AccountsAsk, { job: 'list-invoices' }>): DvIntentResult {
@@ -443,7 +443,7 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     // Said in full: the page can still be on the tab and the search of the answer before.
     const query = { status: state && state !== 'unpaid' ? state : 'All', q: company ?? '' }
     return show(lead, { title: 'Trade invoices', items: some.map(invoiceRow), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open invoices', does: 'open', act: { kind: 'open-page', routeName: 'TradeInvoices', query } }, state: 'open' }, {
-      speech: `${lead} ${listed(some.map((invoice) => `${companyName(invoice)}, ${formatMoney(invoice.amount)}`))}.`, about: listAbout('Invoices', some.map((invoice) => `${invoice.number} of ${companyName(invoice)}`)),
+      speech: `${lead} ${listed(some.map((invoice) => `${companyName(invoice)}, ${formatMoney(amountNow(invoice))}`))}.`, about: listAbout('Invoices', some.map((invoice) => `${invoice.number} of ${companyName(invoice)}`)),
     })
   }
   function findInvoice(ask: Extract<AccountsAsk, { job: 'find-invoice' }>): DvIntentResult {
@@ -464,9 +464,9 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     const state = stateOf(invoice)
     const stands = state === 'Paid' ? `was paid on ${invoiceDate(invoice.receipt!.date)}` : state === 'Overdue' ? `is overdue since ${invoiceDate(invoice.due)}` : state === 'Open' ? `is open, and due on ${invoiceDate(invoice.due)}` : `is ${state.toLowerCase()}`
     const pays = ask.pays && isUnpaid(invoice)
-    const more = !ask.unclear ? '' : pays ? ` An invoice is recorded as paid in full, so ${quoted(ask.unclear)} is not filled in.` : ' I look invoices up and open their payment, and do nothing else with them.'
-    return show(`${pays ? `I’ll open invoice ${invoice.number} for ${companyName(invoice)}: ${formatMoney(invoice.amount)}. You record the payment there.` : `Invoice ${invoice.number} for ${companyName(invoice)} ${stands}: ${formatMoney(invoice.amount)}.`}${more}`, {
-      title: companyName(invoice), subtitle: `${invoice.number} · ${storeName(invoice.channelId)}`, statuses: [{ status: state, type: 'invoice' }], total: formatMoney(invoice.amount),
+    const more = !ask.unclear ? '' : pays ? ` You give the amount there, so ${quoted(ask.unclear)} is not filled in.` : ' I look invoices up and open their payment, and do nothing else with them.'
+    return show(`${pays ? `I’ll open invoice ${invoice.number} for ${companyName(invoice)}: ${formatMoney(amountNow(invoice))}. You record the payment there.` : `Invoice ${invoice.number} for ${companyName(invoice)} ${stands}: ${formatMoney(amountNow(invoice))}${isUnpaid(invoice) && invoice.payments?.length ? ` is left of ${formatMoney(invoice.amount)}` : ''}.`}${more}`, {
+      title: companyName(invoice), subtitle: `${invoice.number} · ${storeName(invoice.channelId)}`, statuses: [{ status: state, type: 'invoice' }], total: formatMoney(amountNow(invoice)),
       rows: [{ label: 'Order', value: orderNumber(invoice) }, { label: 'Issued', value: invoiceDate(invoice.issued) }, { label: 'Due', value: invoiceDate(invoice.due) }, { label: 'Terms', value: termsLabels[invoice.terms] }],
       button: { label: pays ? 'Record the payment' : 'Open invoice', does: 'open', act: openInvoice(invoice) }, state: 'open',
     }, { about: invoiceSaid(invoice.number, companyName(invoice)) })

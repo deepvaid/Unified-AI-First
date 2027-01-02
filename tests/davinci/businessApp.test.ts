@@ -130,7 +130,8 @@ test('applications and invoices are counted as their pages count them', async ()
   assert.equal(list.card.items!.length + list.card.more!, pending.length)
   const unpaid = app.trade.invoices.filter(({ receipt, voidedOn }) => !receipt && !voidedOn)
   const owed = await app.say('Who owes us money?')
-  const sum = unpaid.reduce((total, { amount }) => total + amount.amount, 0) / 100
+  // What is left: a part of one is paid.
+  const sum = unpaid.reduce((total, { amount, payments = [] }) => total + amount.amount - payments.reduce((paid, one) => paid + one.amount.amount, 0), 0) / 100
   assert.ok(owed.text.includes(sum.toLocaleString('en-US', { style: 'currency', currency: 'USD' })), owed.text)
   assert.match((await app.say('How much does Acme owe us?')).text, /can’t find a company called Acme/)
   assert.equal((await app.say('INV-1001')).card.items!.length, 2, 'two stores have an INV-1001')
@@ -251,7 +252,9 @@ test('of two cards, the later one can be taken back first, and then the earlier'
 test('the advisor is told what is owed and what waits, and nothing a role or a plan leaves out', async () => {
   const app = await open()
   const told = () => app.context.contextBlock.value
-  assert.match(told(), /Trade invoices that are not paid: 3 \(.*Northside Tire & Brake owes \$731\.10, overdue/)
+  assert.match(told(), /Trade invoices that are not paid: 4 \(.*Northside Tire & Brake owes \$731\.10, overdue/)
+  // One that is partly paid: what is left of it, not what it was for.
+  assert.match(told(), /Northside Westerville owes \$141\.18, overdue/)
   assert.match(told(), /Subscriptions: 15 \(8 active, 2 paused/)
   assert.match(told(), /wait for an answer: 10/)
   as(app, 'role-msc-agent')

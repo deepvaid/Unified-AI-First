@@ -10,7 +10,7 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { useRbacStore } from '@/stores/useRbac'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { isUnpaid } from '@/b2b/invoices'
+import { isUnpaid, owedOn } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { STATUS_LABELS, statusCounts } from '@/subscriptions/contracts'
 import { localDateKey, parseLocalDateKey } from '@/utils/localDate'
@@ -164,7 +164,7 @@ export function useDaVinciContext() {
     if (pending) lines.push(`Applications for a business account that wait for an answer: ${count(pending)} (listed in Business Applications)`)
     const unpaid = records.tradeInvoices.value.filter(isUnpaid)
     if (records.tradeInvoices.value.length) {
-      const owed = unpaid.map((invoice) => `${useTradeAccountsStore().companyById(invoice.companyId)?.name ?? invoice.number} owes ${formatMoney(invoice.amount)}${invoice.due < today ? ', overdue' : ''}`)
+      const owed = unpaid.map((invoice) => `${useTradeAccountsStore().companyById(invoice.companyId)?.name ?? invoice.number} owes ${formatMoney(owedOn(invoice))}${invoice.due < today ? ', overdue' : ''}`)
       lines.push(`Trade invoices that are not paid: ${unpaid.length ? `${count(unpaid.length)} (${owed.slice(0, 8).join('; ')}${owed.length > 8 ? '; and more' : ''})` : 'none'}. What a company has paid is in Invoices, and not in this block`)
     }
     return lines

@@ -54,6 +54,8 @@ export const paidOn = (invoice: Pick<Invoice, 'amount' | 'receipt' | 'payments'>
 /** What is still owed on it. */
 export const owedOn = (invoice: Pick<Invoice, 'amount' | 'receipt' | 'voidedOn' | 'payments'>): Money =>
   (isUnpaid(invoice) ? subtract(invoice.amount, paidOn(invoice)) : zero(invoice.amount.currency))
+/** What an invoice comes to for whoever asks now: what is left while it is unpaid, else all of it. */
+export const amountNow = (invoice: Pick<Invoice, 'amount' | 'receipt' | 'voidedOn' | 'payments'>): Money => (isUnpaid(invoice) ? owedOn(invoice) : invoice.amount)
 /** Why this much cannot be paid on it; '' when it can. Nobody pays more than is owed. */
 export function paymentProblem(invoice: Invoice, amount: Money | null): string {
   if (!amount || amount.amount <= 0) return 'Enter an amount.'
