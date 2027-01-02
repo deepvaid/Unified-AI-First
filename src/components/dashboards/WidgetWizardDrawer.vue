@@ -194,6 +194,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
     <div class="widget-wizard">
       <WidgetLibraryStep
         v-if="stage === 'pick'"
+        :filters="dashboardFilters"
         @select="handleLibrarySelect"
         @create-with-ai="handleCreateWithAi"
         @build="openBuilder"

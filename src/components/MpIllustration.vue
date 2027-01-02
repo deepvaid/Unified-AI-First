@@ -20,6 +20,7 @@ import noMatches from '@/assets/illustrations/no-matches.svg?raw'
 import widgetMissing from '@/assets/illustrations/widget-missing.svg?raw'
 import smallScreen from '@/assets/illustrations/small-screen.svg?raw'
 import buildChart from '@/assets/illustrations/build-chart.svg?raw'
+import askDaVinci from '@/assets/illustrations/ask-davinci.svg?raw'
 
 export type IllustrationName =
   | 'no-results'
@@ -41,6 +42,7 @@ export type IllustrationName =
   | 'widget-missing'
   | 'small-screen'
   | 'build-chart'
+  | 'ask-davinci'
 
 const props = withDefaults(defineProps<{
   name: IllustrationName
@@ -70,6 +72,7 @@ const registry: Record<IllustrationName, string> = {
   'widget-missing': widgetMissing,
   'small-screen': smallScreen,
   'build-chart': buildChart,
+  'ask-davinci': askDaVinci,
 }
 
 /** Where a dot of the ring would read as dirt: under the pin's tip, behind the tag's string, in the key's ring. */

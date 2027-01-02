@@ -26,7 +26,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'widget-builder',
     date: '2027-01-02',
     title: 'Build your own widget',
-    body: 'Add widget now has “Build your own”. Finish a sentence, such as “Show net revenue from orders by sales channel for the last 30 days”, and pick the chart by looking. Beside the card, a headline says what the figures show. Many ready-made widgets open in it too, from Edit.',
+    body: 'Add widget now has “Build your own”. Finish a sentence, such as “Show net revenue from orders by sales channel for the last 30 days”, and pick the chart by looking. Beside the card, a headline says what the figures show. Many ready-made widgets open in it too, from Edit, and in Add widget each one is now drawn with its own figures.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },

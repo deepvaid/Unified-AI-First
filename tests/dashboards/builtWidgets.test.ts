@@ -31,6 +31,8 @@ const { getMetricDescriptor, getWidgetDescriptor } = await import('@/stores/dash
 const { BUILDER_SOURCES, CHARTS, SOURCE_IDS, newQuery, settle, TIME } = await import('@/widgetBuilder/query')
 const { figureText } = await import('@/widgetBuilder/run')
 const { MAPPED_METRICS, queryFromDraft } = await import('@/widgetBuilder/fromMetric')
+const { WIDGET_LIBRARY } = await import('@/stores/dashboards/widgetLibrary')
+const { hasSketch, sketchOfWidget } = await import('@/stores/dashboards/widgetSketch')
 type Filters = import('@/stores/dashboards/types').DashboardFilterState
 type Widget = import('@/stores/dashboards/types').DashboardWidget
 type Query = import('@/widgetBuilder/query').WidgetQuery
@@ -96,6 +98,14 @@ test('refunds by reason come to the Refunds report\'s total', () => {
   const reasons = facts.valuesOf(newQuery('refunds'), 'reason', filters())
   assert.equal(reasons.length, 7)
   assert.equal(String(total(reasons.map(({ count }) => count))), facts.amountOf('refunds', newQuery('refunds'), filters()), 'each refund of the period is counted once')
+})
+
+test('every ready-made widget can be drawn on its card, and is named for what it shows', () => {
+  for (const { id, title, type, metricId } of WIDGET_LIBRARY) {
+    const data = useWidgetData({ metricId, type } as Widget, filters()).data.value
+    assert.ok(hasSketch(sketchOfWidget(type, data)), `${id}: ${data.kind}`)
+    if (metricId === 'commerce_recent_orders') assert.equal(title, 'Recent orders')
+  }
 })
 
 test('a list shows the figure its choice gives, filters and dates included', () => {

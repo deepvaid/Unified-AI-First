@@ -10,28 +10,27 @@ const meta = {
     docs: {
       description: {
         component: `
-Step 1 of the widget wizard: a searchable, category-filterable catalog of the available widgets
-(from \`WIDGET_LIBRARY\`). Search and category chips are internal state — type in the search field to
-see the empty state.
+Step 1 of Add widget: the two ways to make a widget, side by side, then the ready-made ones from
+\`WIDGET_LIBRARY\`. Each card is drawn with what the widget would show on this dashboard, worked out when the card
+comes into view (\`WidgetLibraryCard\`, \`WidgetSketchView\`). The search and the filter stay at the top while the
+cards scroll.
 
-### Controls
-This step takes **no props** — the Controls panel is empty by design. It communicates entirely
-through three emits: \`select\` (a \`DashboardWidgetLibraryEntry\`), \`createWithAi\` and \`build\` (the widget
-builder), both with no payload.
+It emits \`select\` (a \`DashboardWidgetLibraryEntry\`), \`createWithAi\` and \`build\` (the widget builder).
         `,
       },
     },
   },
-  render: () => ({
+  args: { filters: { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' } },
+  render: (args) => ({
     components: { WidgetLibraryStep },
     setup() {
       const selected = ref('')
-      return { selected }
+      return { args, selected }
     },
     template: `
-      <div style="max-width:560px;">
+      <div style="max-width:600px;">
         <div v-if="selected" class="text-body-2 text-medium-emphasis mb-3">Selected: {{ selected }}</div>
-        <WidgetLibraryStep @select="selected = $event.title" />
+        <WidgetLibraryStep v-bind="args" @select="selected = $event.title" />
       </div>
     `,
   }),
@@ -40,12 +39,10 @@ builder), both with no payload.
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Default "All" state — widgets group under muted section headers (Commerce/Marketing/
- *  Service/Retail/Merchandising), the UX-002 fix that replaced a flat, icon-only 28-item list. */
+/** Every widget: the recommended ones first, then the rest by where they come from. */
 export const Default: Story = {}
 
-/** Clicking a category chip narrows to a flat, single-category list (headers only appear
- *  when "All" is active — a single category is already unambiguous). */
+/** One cloud's widgets. */
 export const FilteredByCategory: Story = {
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 300))

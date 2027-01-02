@@ -22,6 +22,7 @@ const names: IllustrationName[] = [
   'widget-missing',
   'small-screen',
   'build-chart',
+  'ask-davinci',
 ]
 
 const meta = {
@@ -49,6 +50,7 @@ A drawing never names a colour. It paints with the component's own set (\`--il-p
 - Not in the plan, or not for this person: \`no-access\`.
 - The widget builder's own, one story told four ways with a dotted outline for what is not there:
   \`no-matches\` (the filters leave nothing), \`widget-missing\`, \`small-screen\`, and \`build-chart\` on "Build your own".
+- \`ask-davinci\` beside it on "Create with Da Vinci": the same chart, said instead of drawn.
 - A search or a filter with no matches keeps its icon. \`no-results\` is for a whole page about a search; no page shows it today.
 
 ### Usage
