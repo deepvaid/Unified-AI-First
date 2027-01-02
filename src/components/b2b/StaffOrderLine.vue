@@ -164,7 +164,7 @@ async function close(keep: boolean) {
 /* By the width of the list it is in: the numbers go under the name. */
 @container (max-width: #{$mp-layout-breakpointCompact}) {
   .line {
-    grid-template-columns: auto var(--mp-space-80) minmax(0, 1fr) auto auto;
+    grid-template-columns: auto var(--mp-space-64) minmax(0, 1fr) auto auto;
     row-gap: var(--mp-space-8);
   }
 
