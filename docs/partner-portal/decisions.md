@@ -19,13 +19,13 @@ the nine-dot icon, top right. Links from when they shared one address still work
 
 | Page | Address | Today's portal | What it does |
 |---|---|---|---|
-| Home | `/partners` | Redrawn | What to do next, what was earned, the tier, latest activity; first steps for someone new. While the partner is suspended: why, what has to change, and a button to say it is fixed |
+| Home | `/partners` | Redrawn | What was earned, the one thing to do first with the app it is about, what comes after that, the tier, what stores say, latest activity; first steps for someone new. While the partner is suspended: why, what has to change, and a button to say it is fixed |
 | My apps, App | `/partners/apps` | New | Every app with its ID, status and what is next; listing with a live preview, keys and store data, review progress, stores and reviews; why one is frozen, and what has to change |
 | Themes, Theme | `/partners/themes` | Redrawn | Send in a ZIP file, follow the review, put it in the theme store, send a new version |
 | Agency profile | `/partners/profile` | New | Write, preview, send for approval, answer reviews; what a project costs and the stores built |
 | Referrals | `/partners/referrals` | Redrawn | Refer a customer, share a link, a link for each campaign, how far each customer got and what it earns |
 | Earnings | `/partners/earnings` | New | App revenue and commission by month, statements and payouts |
-| Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds, and all four side by side: what each takes, then what it gives |
+| Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds and is worth this month, where merchants see the agency now, and all four side by side: what each takes, then what it gives |
 | Sandbox accounts | `/partners/accounts` | Redrawn | Create accounts to build in, hand a finished one over to its merchant |
 | Team | `/partners/team` | Redrawn | Invite people, choose what each can do |
 | Settings | `/partners/settings` | Redrawn | Company details and what a payout needs, documents, roles; the agreement with what the partner earns by it, new terms to sign, and asking for other ones |
@@ -38,7 +38,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 
 | Page | Address | Today's portal | What it does |
 |---|---|---|---|
-| App store, App | `/apps` | New | Live apps by category, search, sort, and the nearest ones when none has every word; an app's listing, plans, store data and reviews; install, and how to set it up |
+| App store, App | `/apps` | New | The most used app, then the others by what a store wants done, each at work in a demo store; all of them by category, search, sort, and the nearest ones when none has every word; an app's listing, plans, store data and reviews; install, and how to set it up |
 | Your apps | `/your-apps` | New | What the store has, what its apps add to the Maropost bill, and whether an app Maropost took out of the store still works |
 | Agency directory, Agency | `/agencies` | New | A search that understands a sentence, filters, tiers, prices, work and reviews |
 | Get started | `/get-started?ref=` | Redrawn | The form behind a partner's referral link |
@@ -180,4 +180,4 @@ nobody pays.
 
 Rules: `src/partners/`. Stores: `src/stores/usePartner*.ts`. Pages: `src/views/PartnerPortal/`, `PartnerMarket/` and
 `PartnerAdmin/`. Parts: `src/components/partners/` (Storybook › Product › Partners). Tests: `tests/partners/`
-(`npm run test:partners`).
+(`npm run test:partners`). How the partner pages look: `docs/design/partner-pages.md`; their pictures: `scripts/partner-pictures/`.
