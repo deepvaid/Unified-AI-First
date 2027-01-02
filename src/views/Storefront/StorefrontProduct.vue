@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { priceNameOf } from '@/b2b/pricing'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { toHandle } from '@/stores/useProductExtras'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -310,7 +311,7 @@ function buyNow(methodId: string): void {
         <StorefrontClaimBadges v-if="badges.length" :badges="badges" :label="`${product.name} badges`" />
         <template v-if="pricesShown">
           <p v-if="usual" class="sf-pdp__price">
-            <span class="sf-pdp__trade">Trade price</span>
+            <span class="sf-pdp__trade">{{ priceNameOf(product) }}</span>
             {{ shownPrice?.from ? 'from ' : '' }}{{ formatMoney(unit) }}
             <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
           </p>
