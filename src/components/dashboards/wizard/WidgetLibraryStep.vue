@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MpIllustration from '@/components/MpIllustration.vue'
 import { computed, ref } from 'vue'
 import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
 import type {
@@ -100,12 +101,10 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
       <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
     </button>
     <button type="button" class="widget-library__ai widget-library__ai--plain" @click="emit('build')">
-      <div class="widget-library__ai-icon">
-        <v-icon size="18">sliders-horizontal</v-icon>
-      </div>
+      <MpIllustration name="build-chart" size="sm" class="widget-library__build-picture" />
       <div class="widget-library__item-body">
         <span class="widget-library__item-title">Build your own</span>
-        <span class="widget-library__item-description">Choose the data, the filters and the chart.</span>
+        <span class="widget-library__item-description">Say what to show in a sentence, then pick the chart.</span>
       </div>
       <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
     </button>
@@ -223,9 +222,8 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
   border-color: var(--border-subtle);
   background: var(--surface-primary);
 }
-.widget-library__ai--plain .widget-library__ai-icon {
-  background: rgba(var(--v-theme-primary), 0.08);
-  color: rgb(var(--v-theme-primary));
+.widget-library__build-picture {
+  width: var(--mp-space-80);
 }
 .widget-library__ai:hover {
   border-color: rgb(var(--v-theme-secondary));

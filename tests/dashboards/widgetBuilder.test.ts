@@ -2,7 +2,7 @@
 // add up however they are split, filtered and compared.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterText, finished, isWidgetQuery, newQuery, settle, splitsOf, titleOf, withSource, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
+import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterPhrase, filterText, finished, isWidgetQuery, newQuery, periodPhrase, settle, splitsOf, titleOf, withSource, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
 import { ALL_OTHERS, NOT_SET, runQuery, tableOf, widgetDataOf } from '../../src/widgetBuilder/run.ts'
 import { MAPPED_METRICS, queryFromDraft } from '../../src/widgetBuilder/fromMetric.ts'
 import { getDateWindow } from '../../src/stores/dashboards/period.ts'
@@ -229,6 +229,17 @@ test('the widget says what it shows', () => {
   assert.equal(filterText(query({ filters })), 'not Amazon or eBay · Order value over $1,000')
   assert.equal(filterText(query({ filters: [{ field: 'city', op: 'is', values: ['A', 'B', 'C', 'D'], amount: null }] })), 'A, B and 2 more')
   assert.equal(filterText(settle({ ...newQuery('contacts'), filters: [{ field: 'bought', op: 'is', values: ['Yes'], amount: null }] })), 'Has bought: Yes')
+})
+
+test('the sentence: a filter and a period in words', () => {
+  const filter = (field: string, op: 'is' | 'not' | 'over' | 'under', values: string[] = [], amount: number | null = null) => filterPhrase('orders', { field, op, values, amount })
+  assert.equal(filter('state', 'is', ['Ohio', 'Texas']), 'state is Ohio or Texas')
+  assert.equal(filter('state', 'not', ['Ohio', 'Texas', 'Utah']), 'state is not Ohio or 2 more')
+  assert.equal(filter('gross', 'over', [], 1200), 'order value is over $1,200')
+  assert.equal(filter('items', 'under', [], 3), 'items in the order is under 3')
+  assert.equal(filter('state', 'is'), 'state is …')
+  assert.deepEqual(['Last 30 days', 'Today', 'This month so far', 'Black Friday Cyber Monday', 'Dec 1 – 9'].map((label) => Object.values(periodPhrase(label)).join(' ')),
+    ['for the last 30 days', 'for today', 'for this month so far', 'for Black Friday Cyber Monday', 'for Dec 1 – 9'])
 })
 
 test('a query the browser kept is checked before it is used', () => {

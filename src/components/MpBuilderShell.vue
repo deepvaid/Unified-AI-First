@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import type { IllustrationName } from '@/components/MpIllustration.vue'
 
 export type BuilderPersistenceMode = 'explicit' | 'autosave' | 'live'
 
@@ -49,6 +50,8 @@ const props = withDefaults(
     rightWidth?: number
     /** The page draws its panels itself in the default slot, so it needs the room as well. */
     wideOnly?: boolean
+    /** A picture on the notice that asks for a larger screen, in place of its icon. */
+    narrowIllustration?: IllustrationName
   }>(),
   {
     backLabel: 'Back',
@@ -160,6 +163,8 @@ const chipLabel = () => {
     <div class="mp-builder__narrow">
       <MpEmptyState
         icon="monitor"
+        :emphasis="narrowIllustration ? 'prominent' : 'default'"
+        :illustration="narrowIllustration"
         title="Use a larger screen"
         description="There isn’t room here for this editor and its settings. Open it on a computer, or make this window wider."
         :action-label="backLabel"

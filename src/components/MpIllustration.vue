@@ -16,6 +16,10 @@ import emptyGeneric from '@/assets/illustrations/empty-generic.svg?raw'
 import startHere from '@/assets/illustrations/start-here.svg?raw'
 import connect from '@/assets/illustrations/connect.svg?raw'
 import error from '@/assets/illustrations/error.svg?raw'
+import noMatches from '@/assets/illustrations/no-matches.svg?raw'
+import widgetMissing from '@/assets/illustrations/widget-missing.svg?raw'
+import smallScreen from '@/assets/illustrations/small-screen.svg?raw'
+import buildChart from '@/assets/illustrations/build-chart.svg?raw'
 
 export type IllustrationName =
   | 'no-results'
@@ -33,6 +37,10 @@ export type IllustrationName =
   | 'start-here'
   | 'connect'
   | 'error'
+  | 'no-matches'
+  | 'widget-missing'
+  | 'small-screen'
+  | 'build-chart'
 
 const props = withDefaults(defineProps<{
   name: IllustrationName
@@ -58,6 +66,10 @@ const registry: Record<IllustrationName, string> = {
   'start-here': startHere,
   'connect': connect,
   'error': error,
+  'no-matches': noMatches,
+  'widget-missing': widgetMissing,
+  'small-screen': smallScreen,
+  'build-chart': buildChart,
 }
 
 /** Where a dot of the ring would read as dirt: under the pin's tip, behind the tag's string, in the key's ring. */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One filter of a built widget: a field, whether it is or is not, and its values; for a number, over or
-// under an amount. The field is chosen when the filter is added.
+// under an amount. The field is chosen when the filter is added; the sentence takes it out again.
 import { computed } from 'vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { fieldOf, isFilled, type BuilderFilter, type BuilderSource, type FilterOp } from '@/widgetBuilder/query'
@@ -14,10 +14,6 @@ const props = defineProps<{
 }>()
 
 const filter = defineModel<BuilderFilter>({ required: true })
-
-const emit = defineEmits<{
-  remove: []
-}>()
 
 const field = computed(() => fieldOf(props.source, filter.value.field))
 const ops = computed<Array<{ value: FilterOp; label: string }>>(() => (field.value?.number
@@ -41,7 +37,6 @@ function typeAmount(text: string | number | null) {
         :ariaLabel="`How ${field?.label} compares`"
         @update:model-value="(op) => { filter = { ...filter, op: op as FilterOp } }"
       />
-      <v-btn icon="trash-2" variant="text" size="small" :aria-label="`Remove filter ${place}: ${field?.label}`" @click="emit('remove')" />
     </div>
     <v-text-field
       v-if="field?.number"
@@ -70,12 +65,6 @@ function typeAmount(text: string | number | null) {
 </template>
 
 <style scoped>
-.filter-row {
-  padding: var(--mp-component-card-paddingCompact);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-radius-12);
-}
-
 .filter-row__head {
   display: flex;
   align-items: center;

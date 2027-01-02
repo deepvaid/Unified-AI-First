@@ -22,6 +22,7 @@ import { useTicketsStore } from '@/stores/useTickets'
 import { canCompare, comparedWith, daysAgo, getDateWindow } from '@/stores/dashboards/period'
 import type { DashboardFilterState, DashboardTableData, DashboardWidgetData } from '@/stores/dashboards/types'
 import { WEEKDAYS, fieldOf, settle, type BuilderSource, type Fact, type WidgetQuery } from '@/widgetBuilder/query'
+import { findingOf, sideOf, sketchOf } from '@/widgetBuilder/finding'
 import { NOT_SET, runQuery, tableOf, widgetDataOf, type QueryResult, type ReadFacts } from '@/widgetBuilder/run'
 
 // What the widget builder's figures are made of: the account's own orders, products sold, refunds,
@@ -220,6 +221,17 @@ export const useWidgetFactsStore = defineStore('widget-facts', () => {
     return widgetDataOf(query, result, window, comparedWith(filters, window).long)
   }
 
+  /** What the builder shows round the card: what the figures say, and the figures themselves. */
+  function readingFor(asked: WidgetQuery, dashboard: DashboardFilterState) {
+    const { query, filters, result } = run(asked, dashboard)
+    return {
+      nothing: !result.matched,
+      finding: findingOf(query, result, comparedWith(filters, getDateWindow(filters)).long),
+      side: sideOf(query, result),
+      sketch: sketchOf(query, result),
+    }
+  }
+
   /** The same figures as rows and columns. */
   function tableFor(asked: WidgetQuery, dashboard: DashboardFilterState): DashboardTableData {
     const { query, result } = run(asked, dashboard)
@@ -239,5 +251,5 @@ export const useWidgetFactsStore = defineStore('widget-facts', () => {
     return [...counts.keys()].sort((a, b) => (order ? order.indexOf(a) - order.indexOf(b) : counts.get(b)! - counts.get(a)! || a.localeCompare(b)))
   }
 
-  return { dataFor, tableFor, valuesOf, filtersFor }
+  return { dataFor, tableFor, readingFor, valuesOf, filtersFor }
 })

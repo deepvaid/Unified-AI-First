@@ -61,6 +61,8 @@ export interface QueryResult {
   trend?: number[]
   /** How many values are in "All others". */
   others: number
+  /** How many records the figures are made of: none is not the same as a figure of 0. */
+  matched: number
 }
 
 export interface RunOptions {
@@ -110,6 +112,8 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
     each(end, length, measure, (fact) => count(tally, measure, fact))
     return valueOf(tally, measure)
   }
+  let matched = 0
+  each(to, days, first, () => { matched += 1 })
   const total: ResultRow = {
     label: 'Total',
     values: measures.map((measure) => whole(to, days, measure)),
@@ -133,7 +137,7 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
   if (!query.by) {
     // An average has no shape within a day.
     const shape = days > 1 ? line(first, to, days, groupDays(window, 'daily').groups) : addsUp(first) ? hours(first, to) : undefined
-    return { rows: [total], total, others: 0, trend: shape?.map((value) => value ?? 0) }
+    return { rows: [total], total, others: 0, matched, trend: shape?.map((value) => value ?? 0) }
   }
 
   /** A measure at each point of a period. One that counts everyone so far runs on from what was there before. */
@@ -183,6 +187,7 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
       parts: split?.parts,
       grain: drawn,
       others: 0,
+      matched,
     }
   }
 
@@ -231,7 +236,7 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
     }
     rows.push(rowOf(ALL_OTHERS, rest))
   }
-  return { rows, total, parts: split?.parts, others }
+  return { rows, total, parts: split?.parts, others, matched }
 }
 
 function mapTally(tallies: Map<string, Tally>, name: string): Tally {
@@ -271,7 +276,7 @@ export function figureText(value: number | null, unit: DashboardMetricUnit): str
 
 const changeOf = (row: ResultRow, measure: BuilderMeasure) => figureChange(row.values[0] ?? 0, row.before ?? null, measure.unit)
 /** The change as a list or a legend shows it; empty with nothing to compare. */
-const changeText = (row: ResultRow, measure: BuilderMeasure): string => {
+export const changeText = (row: ResultRow, measure: BuilderMeasure): string => {
   if (row.before === undefined || row.values[0] === null) return ''
   const change = changeOf(row, measure)
   return change.delta === null ? 'New' : change.label

@@ -386,7 +386,8 @@ export const finished = (query: WidgetQuery): WidgetQuery => settle({ ...query, 
 
 // ── In words ─────────────────────────────────────────────────────────────────
 
-const inSentence = (label: string): string => (label === label.toUpperCase() ? label : label.charAt(0).toLowerCase() + label.slice(1))
+/** A label as it reads inside a sentence; one in capitals (SKU) stays. */
+export const inSentence = (label: string): string => (label === label.toUpperCase() ? label : label.charAt(0).toLowerCase() + label.slice(1))
 const joined = (words: readonly string[], and = 'and'): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${and} ${words[words.length - 1]}`)
 
 /** "Net revenue by brand", "Orders over time by sales channel". */
@@ -411,6 +412,25 @@ export function filterText(query: WidgetQuery): string {
     const bare = filter.values.some((value) => ['Yes', 'No', 'Not set'].includes(value))
     return `${bare ? `${label}: ` : ''}${filter.op === 'not' ? 'not ' : ''}${joined(shown, filter.values.length > 3 ? 'and' : 'or')}`
   }).join(' · ')
+}
+
+/** A filter as a part of the builder's sentence: "state is Ohio or Texas", "order value is over $200". Dots where it is not filled in. */
+export function filterPhrase(source: BuilderSource, filter: BuilderFilter): string {
+  const field = fieldOf(source, filter.field)
+  const label = inSentence(field?.label ?? filter.field)
+  if (filter.op === 'over' || filter.op === 'under') {
+    const amount = filter.amount === null ? '…' : `${field?.number === 'currency' ? '$' : ''}${filter.amount.toLocaleString('en-US')}`
+    return `${label} is ${filter.op} ${amount}`
+  }
+  const { values } = filter
+  const shown = values.length > 2 ? `${values[0]} or ${values.length - 1} more` : joined(values, 'or')
+  return `${label} is ${filter.op === 'not' ? 'not ' : ''}${shown || '…'}`
+}
+
+/** A period as the sentence says it: "for the" "last 30 days", "for" "today". Dates and names keep their capitals. */
+export function periodPhrase(label: string): { before: string; text: string } {
+  const spoken = /^(Last|This|Today|Yesterday)\b/.test(label)
+  return { before: label.startsWith('Last ') ? 'for the' : 'for', text: spoken ? inSentence(label) : label }
 }
 
 // ── What the browser kept ────────────────────────────────────────────────────
