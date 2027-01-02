@@ -83,10 +83,29 @@
    The explicit line-height is load-bearing for sm: the inherited 1.5
    (21px at 14px text) plus 2×6px padding would beat a 32px floor. */
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--variant-outlined .v-field__input {
-  min-height: var(--mp-field-height);
+  min-height: max(var(--mp-field-height), var(--mp-field-grown, 0px));
   padding-top: var(--mp-field-pad-block);
   padding-bottom: var(--mp-field-pad-block);
   line-height: var(--mp-lineHeight-compact);
+}
+
+/* A text area with `auto-grow`: Vuetify works out how tall its text is and keeps that in `--v-textarea-control-height`,
+   which its own `min-height` reads. The rule above takes the place of that one, so it has to read it too; without, the
+   field stayed at its first rows and cut longer text through. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-textarea--auto-grow .v-field__field {
+  --mp-field-grown: var(--v-textarea-control-height);
+}
+
+/* It works that out from its own padding and control height, which are not this ramp's. With the ramp's, a field that
+   holds no more than its rows is as tall as one that does not grow. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-textarea--auto-grow .v-field--variant-outlined {
+  --v-input-control-height: var(--mp-field-height);
+}
+
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--variant-outlined .v-textarea__sizer {
+  --v-field-padding-top: 0px;
+  --v-input-padding-top: var(--mp-field-pad-block);
+  --v-field-padding-bottom: var(--mp-field-pad-block);
 }
 
 /* ── Placeholder — always visible on an empty field now that labels are

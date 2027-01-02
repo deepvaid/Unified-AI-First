@@ -80,8 +80,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** What has to be added before Maropost can pay. */
   const payoutHeld = computed(() => tasks.value.find((task) => task.id === 'payouts'))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
-  /** Today's portal cannot ask for other terms, so it does not speak of that. */
-  const activity = computed(() => [...network.activityAt(company.value.id), ...access.newsFor(company.value.id)].sort((a, b) => b.date.localeCompare(a.date)).filter((one) => inView(one) && !(todayOnly.value && one.id.startsWith('wish-'))))
+  /** Today's portal has no terms of a partner's own, so it does not speak of them. */
+  const activity = computed(() => [...network.activityAt(company.value.id), ...access.newsFor(company.value.id)].sort((a, b) => b.date.localeCompare(a.date)).filter((one) => inView(one) && !(todayOnly.value && /^(wish|offer)-/.test(one.id))))
   /** The bell: what somebody else did. */
   const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
   /** One of them was read, or all. */
@@ -101,6 +101,14 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
 
   const appById = (id: string) => apps.value.find((app) => app.id === id)
   const changeApp = (id: string, to: (app: PartnerApp) => PartnerApp) => change({ apps: apps.value.map((app) => (app.id === id ? to(app) : app)) })
+  /** A step an app may no longer take, because Maropost or a colleague did something while the question was open: false, and nothing has changed. */
+  function stepApp(id: string, to: (app: PartnerApp) => PartnerApp): boolean {
+    const app = appById(id)
+    const next = app && to(app)
+    if (!next || next === app) return false
+    changeApp(id, () => next)
+    return true
+  }
   /** What keeps a name from being used, for a new app or the one with this ID. */
   const nameProblem = (name: string, id?: string) => appNameProblem(
     name,
@@ -118,19 +126,24 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const saveListing = (id: string, listing: AppListing) =>
     changeApp(id, (app) => (listingLocked(app) ? app : { ...app, ...listing, access: accessLocked(app) ? app.access : listing.access }))
   /** Where Maropost lets it, the review agent approves an app that leaves nothing to a person. */
-  const sendApp = (id: string, word?: string) => changeApp(id, (app) => {
+  const sendApp = (id: string, word?: string) => stepApp(id, (app) => {
     const sent = submitApp(app, today(), word)
     return network.book.agentApproves ? approvedByAgent(sent, today()) : sent
   })
-  const takeBackApp = (id: string) => changeApp(id, (app) => withdrawApp(app, today()))
-  const goLive = (id: string) => changeApp(id, (app) => publishApp(app, today()))
+  const takeBackApp = (id: string) => stepApp(id, (app) => withdrawApp(app, today()))
+  const goLive = (id: string) => stepApp(id, (app) => publishApp(app, today()))
   const setRequestDone = (id: string, requestId: string, done: boolean) =>
     changeApp(id, (app) => ({ ...app, requests: app.requests.map((request) => (request.id === requestId ? { ...request, done } : request)) }))
   const replaceSandboxKey = (id: string) => changeApp(id, (app) => ({ ...app, keyVersion: app.keyVersion + 1 }))
   /** The partner fixed what its app was frozen for. */
-  const tellFixed = (id: string, note: string) => changeApp(id, (app) => toldFixed(app, note, today()))
+  const tellFixed = (id: string, note: string) => stepApp(id, (app) => toldFixed(app, note, today()))
   /** The partner fixed what it was suspended for. */
-  const sayFixed = (note: string) => change(tellPartnerFixed(record.value, note, today()))
+  function sayFixed(note: string): boolean {
+    const next = tellPartnerFixed(record.value, note, today())
+    if (next === record.value) return false
+    change(next)
+    return true
+  }
   const askForTerms = (text: string) => { if (text.trim()) change({ wish: { on: today(), text: text.trim() } }) }
   /** Maropost's no was read. */
   const closeAnswer = () => change({ wish: undefined })

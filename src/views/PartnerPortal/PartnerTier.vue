@@ -2,6 +2,7 @@
 // Your tier: how far the next one is and the one thing that gets you there, what it adds and is worth, where merchants see
 // you now, and all four side by side. Some of it is still a proposal (src/partners/tiers.ts), and the page says what.
 import { computed } from 'vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import PartnerTierSteps from '@/components/partners/PartnerTierSteps.vue'
 import PartnerTierTable from '@/components/partners/PartnerTierTable.vue'
@@ -39,6 +40,7 @@ const place = computed(() => {
 <template>
   <div class="tier">
     <MpPageHeader title="Your tier" :subtitle="`${company.name} is at ${company.tier}, tier ${PARTNER_TIERS.indexOf(company.tier) + 1} of ${PARTNER_TIERS.length}`" />
+    <MpAlert v-if="portal.suspended" live="off" title="You are suspended">Your tier stays as it is.{{ next ? ' You can reach the next one again once you are active.' : '' }}</MpAlert>
 
     <section class="tier-now" aria-labelledby="tier-now">
       <PartnerTierSteps :tier="company.tier" />

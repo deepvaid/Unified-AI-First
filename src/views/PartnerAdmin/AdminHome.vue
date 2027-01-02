@@ -19,16 +19,16 @@ const network = usePartnerNetwork()
 /** What takes two people, then what is late, then what has waited longest. Partners rarely ask for an answer: they have a row only while one does. */
 const queues = computed(() => admin.queues.filter((queue) => queue.key !== 'answer' || queue.count).sort((a, b) => Number(b.key === 'approvals' && !!b.count) - Number(a.key === 'approvals' && !!a.count)
   || Number(b.waits[0]?.late ?? false) - Number(a.waits[0]?.late ?? false) || (b.waits[0]?.days ?? -1) - (a.waits[0]?.days ?? -1)))
-/** The latest by its own clock, or the one that has waited longest while none is late. */
-function longest({ waits }: (typeof admin.queues)[number]): string {
+/** The latest by its own clock, or the one that has waited longest while none is late. What only others can approve is no work for who reads this. */
+function longest({ waits, every }: (typeof admin.queues)[number]): string {
   const first = waits[0]?.late ? waits[0] : [...waits].sort((a, b) => b.days - a.days)[0]
-  if (!first) return 'Nothing at the moment'
+  if (!first) return every.length ? `${every.length} ${every.length === 1 ? 'waits' : 'wait'} for somebody else` : 'Nothing at the moment'
   if (!first.days) return `New today: ${first.name}`
-  return `${first.late ? 'Late' : 'Longest'}: ${first.name}, ${daysText(first.days)}`
+  return first.late ? `Late: ${first.name}, waiting ${daysText(first.days)}` : `Longest: ${first.name}, ${daysText(first.days)}`
 }
 const partnerRoute = (companyId: string) => ({ name: 'PartnerAdminPartner', params: { companyId } })
 const raise = computed(() => admin.toRaise.map(({ company, tier }) => `${company.name} to ${tier}`))
-const total = computed(() => admin.queues.reduce((sum, queue) => sum + queue.count, 0) + raise.value.length)
+const total = computed(() => admin.queues.reduce((sum, queue) => sum + queue.every.length, 0) + raise.value.length)
 const referrals = computed(() => network.referrals.map((one) => one.referral))
 const usual = computed(() => daysToWin(referrals.value))
 const month = computed(() => admin.accounts.map((account) => account.statements[account.statements.length - 1]!))

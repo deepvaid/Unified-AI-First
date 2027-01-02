@@ -94,8 +94,11 @@ watchEffect(() => {
 
 <style scoped>
 .mp-page-header__title {
+  /* A name can be one long word: it breaks before it runs under the buttons beside it. */
+  min-width: 0;
   line-height: 1.2;
   color: rgb(var(--v-theme-on-surface));
+  overflow-wrap: break-word;
 }
 
 /* `#title-append`: a status chip beside the title (a payment's amount + its state). */
@@ -173,6 +176,7 @@ watchEffect(() => {
 }
 
 .mp-page-header__subtitle {
+  overflow-wrap: break-word;
   /* Count / revenue subtitles ("82 orders · $43,565.90") read as aligned figures. */
   font-variant-numeric: tabular-nums;
   line-height: 1.4;

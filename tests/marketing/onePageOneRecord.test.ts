@@ -112,3 +112,19 @@ test('leave given for one change of address is not kept for the next', async () 
   assert.equal(app.page().guard.confirmLeave.value, true)
   assert.equal(app.router.currentRoute.value.name, 'CreateCampaign')
 })
+
+test('a page and a dialog over it that both hold something ask once', async () => {
+  let parts!: ReturnType<typeof useDirtyLeaveGuard>[]
+  const edited = [ref(true), ref(true)]
+  const Dialog = defineComponent({ setup() { parts.push(useDirtyLeaveGuard(edited[1]!, { anyChange: true })); return () => h('dialog') } })
+  const Page = defineComponent({ setup() { parts = [useDirtyLeaveGuard(edited[0]!)]; return () => h(Dialog) } })
+  const router = createRouter({ history: createWebHistory('/'), routes: [{ path: '/form', component: Page }, { path: '/other', component: { render: () => h('main') } }] })
+  await router.push('/form')
+  createApp({ setup: () => () => h(RouterView) }).use(router).mount({ parent: null })
+  const open = () => parts.filter((one) => one.confirmLeave.value)
+  await router.push('/other')
+  assert.deepEqual([router.currentRoute.value.path, open().length], ['/form', 1])
+  open()[0]!.discardAndLeave()
+  await new Promise((done) => setTimeout(done, 20))
+  assert.deepEqual([router.currentRoute.value.path, open().length], ['/other', 0], 'one yes is for both')
+})

@@ -17,10 +17,11 @@ export function browserStorage(): Storage | undefined {
 
 /** One warning for the whole app, however many saves fail after it. */
 let warnedStorageFull = false
-export function warnNotKept(): void {
+const STORE_NOT_KEPT = 'This browser has no room left, so changes to the demo store will be gone after a reload. Remove a few product pictures, or restore the store.'
+export function warnNotKept(words = STORE_NOT_KEPT): void {
   if (warnedStorageFull) return
   warnedStorageFull = true
-  useToast().warning('This browser has no room left, so changes to the demo store will be gone after a reload. Remove a few product pictures, or restore the store.', { title: 'Changes not kept' })
+  useToast().warning(words, { title: 'Changes not kept' })
 }
 
 /**
@@ -33,9 +34,10 @@ export function warnNotKept(): void {
  *   the store, so go back to the seed).
  *
  * Call `adopt()` after replacing the part yourself (a restore), so the
- * replacement is not saved straight back.
+ * replacement is not saved straight back. `notKept` is what the warning says for
+ * something that is no store.
  */
-export function keepInBrowser<T>(slot: DemoSlot<T>, read: () => T, take: (saved: T | null) => void): { adopt: () => void } {
+export function keepInBrowser<T>(slot: DemoSlot<T>, read: () => T, take: (saved: T | null) => void, notKept?: string): { adopt: () => void } {
   let known = JSON.stringify(read())
   const adopt = (): void => {
     known = JSON.stringify(read())
@@ -46,7 +48,7 @@ export function keepInBrowser<T>(slot: DemoSlot<T>, read: () => T, take: (saved:
     const current = JSON.stringify(value)
     if (current === known) return
     known = current
-    if (!slot.save(value)) warnNotKept()
+    if (!slot.save(value)) warnNotKept(notKept)
   }, { deep: true }))
 
   // Another tab changed the demo store (the admin, beside an open storefront): follow it.

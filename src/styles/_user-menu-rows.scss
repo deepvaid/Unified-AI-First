@@ -100,6 +100,8 @@
 }
 
 .um-item__title {
+  /* A company's name can be one long word. */
+  overflow-wrap: break-word;
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-medium);
   line-height: 1.3;

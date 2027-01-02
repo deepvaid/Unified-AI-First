@@ -5,7 +5,7 @@
 
 import { localDateKey, parseLocalDateKey } from '../utils/localDate.ts'
 import type { PartnerApp } from './apps.ts'
-import { appSalesAt, storesAt } from './apps.ts'
+import { appSalesAt, payingText, storesAt } from './apps.ts'
 import type { CompanyDetails } from './office.ts'
 import { payoutGaps } from './office.ts'
 import type { Terms } from './rates.ts'
@@ -140,13 +140,12 @@ export interface Earner {
 export function statementFor(month: Month, { apps, referrals, earlier, ...earner }: Earner, today: Date, terms: Terms): Statement {
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
-    const stores = storesAt(app, month.ago)
-    if (!stores) return []
+    if (!storesAt(app, month.ago)) return []
     return [{
       id: app.id,
       kind: 'app',
       name: app.name,
-      detail: `${stores.toLocaleString('en-US')} ${stores === 1 ? 'store' : 'stores'}`,
+      detail: payingText(app, month.ago),
       sales,
       earned: cents(sales * (1 - terms.share)),
     }]
@@ -193,8 +192,14 @@ export const sumOf = (statements: readonly Statement[], part: 'sales' | 'maropos
 export const nextPayout = (statements: readonly Statement[]): Statement | undefined => statements.find((one) => one.total > 0 && one.status !== 'Sent to bank')
 
 /** What months that are over come to and is not on its way yet; `held`: only what is on hold. The running month is not due. */
-export const dueOf = (statements: readonly Statement[], held = false): number =>
-  sumOf(statements.filter(({ month, status }) => month.ago > 0 && (status === 'On hold' || (!held && status === 'Upcoming'))), 'total')
+export const dueOf = (statements: readonly Statement[], held = false): number => sumOf(dueMonths(statements, held), 'total')
+const dueMonths = (statements: readonly Statement[], held: boolean): Statement[] =>
+  statements.filter(({ month, status, total }) => total > 0 && month.ago > 0 && (status === 'On hold' || (!held && status === 'Upcoming')))
+/** Which months that is, as the running one can be on hold beside them: "for December 2026", or "up to December 2026" for several. */
+export function dueFor(statements: readonly Statement[], held = false): string {
+  const due = dueMonths(statements, held)
+  return due.length ? `${due.length > 1 ? 'up to' : 'for'} ${due[due.length - 1]!.month.label}` : ''
+}
 /** The next day payouts go out, from a day on. */
 export const nextPayoutDay = (today: string): string => payoutDayFrom(today)
 

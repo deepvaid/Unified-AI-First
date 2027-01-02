@@ -21,18 +21,19 @@ import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
 import PartnerSayDialog from '@/components/partners/PartnerSayDialog.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE, approveBy, partnerTopic, termsTopic } from '@/partners/approvals'
-import { APP_STATUSES, storesAt } from '@/partners/apps'
-import { dueOf } from '@/partners/earnings'
+import { APP_STATUSES, payingAt, storesAt } from '@/partners/apps'
+import { dueFor, dueOf } from '@/partners/earnings'
 import { referralFunnel } from '@/partners/maropost'
 import type { PartnerTier } from '@/partners/model'
 import { isAgency, refersCustomers, sellsApps, typesText } from '@/partners/model'
 import { agreementToSign, newTerms, ownTermsSince, payoutGaps, versionSays } from '@/partners/office'
 import { commissionText, percent, termsOf } from '@/partners/rates'
 import { activeCustomers } from '@/partners/referrals'
-import { customersSent, salesOf, totalsOf } from '@/partners/reports'
+import { customersSent, payText, salesOf, totalsOf } from '@/partners/reports'
 import { partnerSteps } from '@/partners/steps'
 import { itsApps, shownStatus } from '@/partners/suspension'
 import { monthOf } from '@/partners/terms'
@@ -53,6 +54,7 @@ const { xs } = useDisplay()
 
 const id = String(route.params.companyId)
 const company = computed(() => network.companyById(id))
+if (!company.value) setPageTitle('Partner not found')
 const record = computed(() => network.recordOf(id))
 const makes = computed(() => !!company.value && sellsApps(company.value))
 const refers = computed(() => !!company.value && refersCustomers(company.value))
@@ -115,8 +117,8 @@ function changeTier(to?: PartnerTier) {
 const offered = computed(() => newTerms(record.value.agreement))
 const takingBack = ref(false)
 function takeTermsBack() {
-  admin.takeTermsBack(id)
-  toast.success('Taken back.')
+  if (admin.takeTermsBack(id)) toast.success(`Taken back. ${company.value!.name} reads that.`)
+  else toast.warning(TOO_LATE)
 }
 type Saying = 'reactivate' | 'changes' | 'keep'
 const saying = ref<Saying>('changes')
@@ -168,7 +170,7 @@ const everyApp = ref(false)
 const thisMonth = computed(() => statements.value[statements.value.length - 1])
 /** A draft is the partner's own. */
 const apps = computed(() => record.value.apps.filter((app) => app.status !== 'Draft').map((app) => ({
-  id: app.id, name: app.name, status: shownStatus(app.status, !!suspended.value), stage: APP_STATUSES.indexOf(app.status), stores: storesAt(app), sales: thisMonth.value ? salesOf(app.id, [thisMonth.value]).sales : 0, late: admin.lateText('apps', app.id),
+  id: app.id, name: app.name, status: shownStatus(app.status, !!suspended.value), stage: APP_STATUSES.indexOf(app.status), stores: storesAt(app), paying: payingAt(app), sales: thisMonth.value ? salesOf(app.id, [thisMonth.value]).sales : 0, late: admin.lateText('apps', app.id),
 })).sort((a, b) => b.sales - a.sales || b.stores - a.stores || b.stage - a.stage))
 const shownApps = computed(() => (everyApp.value ? apps.value : apps.value.slice(0, MANY)))
 const { visibleHeaders: appHeaders } = useResponsiveTableHeaders([
@@ -179,9 +181,7 @@ const { visibleHeaders: appHeaders } = useResponsiveTableHeaders([
 ])
 
 const sent = computed(() => customersSent(record.value.referrals))
-/** Of three customers a share says little. */
-const won = computed(() => `${sent.value.won} of ${sent.value.sent} won${sent.value.sent >= 5 ? `, ${sent.value.share}%` : ''}`)
-
+const won = computed(() => `${sent.value.won} of ${sent.value.sent} won, ${sent.value.share}%`)
 
 /* ── Its tier and terms, who to talk to, and what happened ── */
 interface Fact { label: string; text: string; note?: string }
@@ -263,7 +263,7 @@ const history = computed(() => [
             <div><dt>What has to change</dt><dd>{{ suspended.fix }}</dd></div>
             <div v-if="suspended.told"><dt>{{ company.name }} says</dt><dd>{{ suspended.told.note }}</dd></div>
             <div v-if="makes"><dt>Its apps</dt><dd>{{ itsApps(record) }}</dd></div>
-            <div v-if="due"><dt>Payouts</dt><dd>{{ formatCurrency(due) }} waits until it is active again{{ missing && `, and for its ${missing}` }}.</dd></div>
+            <div v-if="due"><dt>Payouts</dt><dd>{{ formatCurrency(due) }} {{ dueFor(statements, true) }} waits until it is active again{{ missing && `, and for its ${missing}` }}.</dd></div>
             <div v-if="took?.answer"><dt>Who decided</dt><dd>{{ admin.nameOf(took.by, true) }} asked, {{ admin.nameOf(took.answer.by) }} approved. <RouterLink :to="requestRoute(took.id)" class="mp-link">See the request</RouterLink></dd></div>
             <div v-if="refused"><dt>Asked to reactivate</dt><dd>{{ admin.nameOf(refused.by, true) }} declined on {{ calendarDay(refused.on) }}: “{{ refused.note }}”</dd></div>
           </dl>
@@ -302,7 +302,10 @@ const history = computed(() => [
               <MpStatusChip :status="item.status" type="partner" size="sm" />
               <div v-if="item.late" class="is-late text-caption">{{ item.late }}</div>
             </template>
-            <template #item.stores="{ item }"><span class="pp-number">{{ item.stores ? item.stores.toLocaleString('en-US') : '—' }}</span></template>
+            <template #item.stores="{ item }">
+              <span class="pp-number">{{ item.stores ? item.stores.toLocaleString('en-US') : '—' }}</span>
+              <div v-if="item.paying < item.stores" class="text-caption text-medium-emphasis">{{ payText(item.paying) }}</div>
+            </template>
             <template #item.sales="{ item }"><span class="pp-number">{{ item.stores ? formatCurrencyCents(item.sales) : '—' }}</span></template>
           </v-data-table>
           <v-btn v-if="apps.length > shownApps.length" variant="text" color="primary" size="small" class="text-none align-self-start mt-2 ms-n2" @click="everyApp = true">Show {{ apps.length - shownApps.length }} more</v-btn>
@@ -347,7 +350,7 @@ const history = computed(() => [
     <TakeAwayDialog v-model="suspending" :company="company" />
     <TierDialog v-model="tiering" :company="company" :to="tierTo" />
     <TermsDialog v-model="termsOpen" :company="company" />
-    <MpConfirmDialog v-if="offered" v-model="takingBack" title="Take back the new terms?" :message="`${company.name} can no longer sign version ${offered.version}. ${record.agreement.some((one) => one.signedOn) ? 'Its terms stay as they are.' : 'It signs the standard terms instead.'}`" confirm-label="Take them back" cancel-label="Leave them" @confirm="takeTermsBack" />
+    <MpConfirmDialog v-if="offered" v-model="takingBack" title="Take back the new terms?" :message="`${company.name} can no longer sign version ${offered.version}, and reads that you took it back. ${record.agreement.some((one) => one.signedOn) ? 'Its terms stay as they are.' : 'It signs the standard terms instead.'}`" confirm-label="Take them back" cancel-label="Leave them" @confirm="takeTermsBack" />
     <PartnerSayDialog v-model="sayOpen" v-bind="SAY" @say="say" />
   </div>
 </template>

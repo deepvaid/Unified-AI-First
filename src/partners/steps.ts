@@ -27,6 +27,9 @@ const APP_AT: Record<AppStatus, number> = { Draft: -1, Submitted: 0, 'In review'
 type Reader = 'partner' | 'maropost'
 const chooses = (reader: Reader, away: boolean): string => `${reader === 'partner' ? 'You choose when' : 'The partner chooses when'}${away ? `, once ${reader === 'partner' ? 'you are' : 'it is'} active again` : ''}.`
 
+/** What is there but not seen, because its maker is suspended. */
+const outOf = (store: string, reader: Reader): PartnerStep => ({ title: `Out of the ${store}`, detail: `Back once ${reader === 'partner' ? 'you are' : 'its partner is'} active again.`, state: 'stopped' })
+
 /** `away`: its maker is suspended. */
 export function appSteps(app: PartnerApp, day: (key: string) => string, reader: Reader = 'partner', away = false): PartnerStep[] {
   const mine = reader === 'partner'
@@ -56,6 +59,7 @@ export function appSteps(app: PartnerApp, day: (key: string) => string, reader: 
         : { title: 'Tested by a person', detail: 'Someone at Maropost tries it in a sandbox store.', state: state(1), when: reached('In review', 1) },
     { title: 'Approved', detail: mine ? 'You get the live key.' : 'The partner gets the live key.', state: state(2), when: reached('Approved', 3) },
     { title: 'Live in the app store', detail: at === 3 ? chooses(reader, away) : undefined, state: state(3), when: reached('Live', 4) },
+    ...(at === 4 && away ? [outOf('app store', reader)] : []),
   ]
 }
 
@@ -161,6 +165,7 @@ export function themeSteps(theme: PartnerTheme, day: (key: string) => string, re
       : { title: 'Tried by a person', detail: 'In a sandbox store, on a phone and a computer.', state: state(1), when: reached('In review') },
     { title: 'Approved', state: state(2), when: reached('Approved') },
     { title: 'In the theme store', detail: at === 3 ? chooses(reader, away) : undefined, state: state(3), when: reached('Published') },
+    ...(at === 4 && away ? [outOf('theme store', reader)] : []),
   ]
 }
 

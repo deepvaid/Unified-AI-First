@@ -115,7 +115,7 @@ edit company details), and need a check against the real fields.
 | 32 | A suspended partner sees and prepares everything and sends nothing. Merchants do not find it, its apps are out of the app store, its referral link does not name it, and its payouts wait: what came together goes out on the first payout day after. Its Home says what has to change, and it tells Maropost there when that is done. | It can only put something right that it can see. Our own proposal. |
 | 33 | A store reads that an app was stopped, never that its maker is suspended, and never why. | That is between Maropost and the partner. |
 | 34 | Who accepts the standard terms is in at once, with the agreement signed, when the details fit: an email address at its own website, a website that fits the name, and no partner that has it already. Otherwise a person looks, and the list says why. So it is for who was refused before or still waits, also under another name. Nothing of a new partner is public before its first review. | Nobody has to wait for a yes that is certain. **To confirm.** |
-| 35 | Terms of a partner's own are a version of its agreement. A partner asks in its own words, somebody at Maropost writes the percentages beside the standard ones, a second person approves them, and the partner signs. They count from the month it signs and stay the same at every tier; earlier months do not change, and what they leave out follows the tier. Every offer has a number of its own, and until it is signed one person can take it back: nothing has changed so far. | One place says what was agreed, from when, and who signed it. |
+| 35 | Terms of a partner's own are a version of its agreement. A partner asks in its own words, somebody at Maropost writes the percentages beside the standard ones, a second person approves them, and the partner signs. They count from the month it signs and stay the same at every tier; earlier months do not change, and what they leave out follows the tier. Every offer has a number of its own, and until it is signed one person can take it back: nothing has changed so far, and the partner reads that it was taken back. | One place says what was agreed, from when, and who signed it. |
 | 36 | Every partner and every app has its own figures, and the lists download as CSV. All of them are cut out of the statements App billing adds up (`reports.ts`). | MEI-581. The same sum is the same number everywhere. |
 
 ## Open questions
@@ -150,7 +150,7 @@ The nine-dot icon, top right, moves between the sides. The button with the compa
 - **Quillmark Labs** (app partner and agency, Premier): every page, with an app in every state but Submitted.
 - **Fennimoor Studio** (agency, Plus): a profile sent back with changes, a new agreement to sign. A request to suspend it waits for a second person.
 - **Pennant & Rye Advisory** (Trusted Advisor, Select): referrals and commission only. It has asked for other terms.
-- **Dovetide Apps** (app partner, Select): has just joined. Five first steps, and an agreement to sign.
+- **Dovetide Apps** (app partner, Select): has just joined. Five first steps, and an agreement to sign. A request to give it terms of its own waits for a second person.
 
 Seven stories that cross the sides:
 
@@ -169,7 +169,8 @@ Seven stories that cross the sides:
 6. **A partner that has to put something right.** The same on "Suspend Fennimoor Studio": its Home, the line on every page that sends something,
    and the payout that waits. The way back is on its page under Partners.
 7. **Terms of its own.** At Maropost, under Partners: Pennant & Rye asks for other terms. Change the terms, continue as Odile Farrow,
-   approve, "See what they read", sign. Earnings then counts the new commission from this month.
+   approve, "See what they read", sign. Earnings then counts the new commission from this month. Shorter: in Approvals, approve
+   "Terms for Dovetide Apps", and sign them as Dovetide.
 
 What is changed is kept in this browser (`mp.partner-portal.v1`), and other tabs follow. **Start again with the sample data**
 in the menu under your initials puts it back.

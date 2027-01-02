@@ -36,7 +36,8 @@ const SLOTWISE = '1042'
 const GIFTWELL = '1043'
 const status = (id = SLOTWISE) => usePartnerAdmin().madeApp(id)!.app.status
 const inStore = (id = SLOTWISE) => inAppStore(usePartnerNetwork().apps).some(({ app }) => app.id === id)
-const waits = (page: string) => usePartnerAdmin().queues.find((queue) => queue.key === page)!.waits
+const queue = (page: string) => usePartnerAdmin().queues.find((one) => one.key === page)!
+const waits = (page: string) => queue(page).waits
 
 test('one person asks, and nothing happens until a second one approves', () => {
   const { admin } = start()
@@ -105,7 +106,7 @@ test('what waits is counted in one place: with the second person, or to be looke
   portal.tellFixed(GIFTWELL, 'Each store has its own print queue.')
   assert.equal(toReview(), true)
   const back = admin.askToUnfreeze(GIFTWELL, 'Tried with two stores.')!
-  assert.deepEqual([toReview(), waits('approvals').length], [false, count])
+  assert.deepEqual([toReview(), waits('approvals').length, queue('approvals').every.length], [false, count - 1, count], 'who asked has nothing to do for it')
   admin.sayNotFixed(GIFTWELL, 'Not yet.')
   assert.ok(admin.madeApp(GIFTWELL)!.app.frozen!.told, 'nothing is sent back while a second person decides')
   admin.actAs('odile')
@@ -191,4 +192,29 @@ test('the app that is frozen from the start and its request name one day, howeve
   } finally {
     mock.timers.reset()
   }
+})
+
+test('who asked for everything that waits has nothing to approve, and still reads what is late', () => {
+  const { admin } = start()
+  admin.actAs('odile')
+  const { count, every, waits: mine } = queue('approvals')
+  assert.deepEqual([count, mine, every.length, admin.waiting.approvals], [0, [], 4, 0])
+  assert.equal(admin.lateText('approvals', every[0]!.id), 'Late, waiting 2 days', 'since it was asked, not since it was due')
+  admin.actAs('you')
+  assert.equal(queue('approvals').count, 4)
+})
+
+test('a question that was left open says nothing that is not so', () => {
+  const { admin, portal } = start()
+  const PACKLINE = '1044'
+  assert.equal(portal.appById(PACKLINE)!.status, 'Approved')
+  admin.askToFreeze(PACKLINE, form({ urgent: true }))
+  const frozen = portal.appById(PACKLINE)
+  assert.deepEqual([portal.goLive(PACKLINE), portal.appById(PACKLINE)], [false, frozen], 'it was frozen while the partner was asked whether to go live')
+  assert.equal(portal.tellFixed(PACKLINE, 'It is fixed.'), true)
+  assert.equal(portal.tellFixed(PACKLINE, 'It is fixed, as I said.'), false, 'a colleague said so already')
+  assert.equal(portal.tellFixed(SLOTWISE, 'It is fixed.'), false, 'nothing is wrong with it')
+  assert.equal(portal.sayFixed('It is fixed.'), false, 'nor with the partner')
+  const sent = portal.apps.find((app) => app.status === 'In review')!
+  assert.deepEqual([portal.takeBackApp(sent.id), portal.sendApp(sent.id)], [false, false], 'a person is testing it')
 })

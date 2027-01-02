@@ -78,7 +78,7 @@ const summary = computed(() => {
 
     <AdminAppSales v-if="tab === 'sales'" ref="sales" :month="month" />
     <template v-else>
-      <div class="board" tabindex="0" role="group" aria-label="Apps by stage">
+      <div class="board-room"><div class="board" tabindex="0" role="group" aria-label="Apps by stage">
         <div v-for="column in columns" :key="column[column.length - 1]!.status" class="board__column">
           <section v-for="stage in column" :key="stage.status" class="board__stage" :aria-label="`${stage.status}: ${stage.count}`">
             <header class="board__head">
@@ -109,7 +109,7 @@ const summary = computed(() => {
             <v-btn v-if="stage.more" variant="text" size="small" class="text-none" @click="allLive = true">Show {{ stage.more }} more</v-btn>
           </section>
         </div>
-      </div>
+      </div></div>
 
       <v-card flat border rounded="lg" class="mp-card-inset agent">
         <v-icon size="24" color="primary" aria-hidden="true">bot</v-icon>
@@ -159,13 +159,6 @@ const summary = computed(() => {
   gap: var(--mp-space-12);
   overflow-x: auto;
   border-radius: var(--mp-component-card-radius);
-}
-
-@media (max-width: 760px) {
-  .board {
-    grid-auto-columns: auto;
-    grid-auto-flow: row;
-  }
 }
 
 .board:focus-visible {
@@ -259,5 +252,38 @@ const summary = computed(() => {
   justify-content: space-between;
   gap: 0 var(--mp-space-8);
   white-space: nowrap;
+}
+
+/* On a smaller laptop the five still stand side by side: less air, and the mark over the name. What is late is in the last one. */
+.board-room {
+  container-type: inline-size;
+}
+
+@container (max-width: 1097px) {
+  .board {
+    grid-auto-columns: minmax(172px, 1fr);
+    gap: var(--mp-space-8);
+  }
+
+  .board__stage {
+    padding: var(--mp-space-8);
+  }
+
+  .board__who {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .board {
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+  }
+
+  .board__who {
+    flex-direction: row;
+    align-items: center;
+  }
 }
 </style>

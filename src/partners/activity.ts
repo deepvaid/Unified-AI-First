@@ -8,7 +8,7 @@ import { TAKEN_BACK } from './model.ts'
 import type { CompanyRecord } from './seedKit.ts'
 import { needsReply } from './tasks.ts'
 import { LINK } from './referrals.ts'
-import { ACTIVE, SUSPENDED } from './suspension.ts'
+import { ACTIVE, SUSPENDED, TERMS_BACK } from './suspension.ts'
 
 /** A page of the portal by its route name, so a pure module can point at one. */
 export interface PortalPlace {
@@ -42,6 +42,7 @@ const appNews = (name: string, { status, note = '' }: { status: string; note?: s
 /** What happened with the partner as a whole. */
 const PARTNER_NEWS: Record<string, (name: string) => string> = {
   [SUSPENDED]: (name) => `Maropost suspended ${name}`, [TOLD]: () => 'You told Maropost that it is fixed', [NOT_FIXED]: () => 'Maropost checked it: it is not fixed yet', [ACTIVE]: (name) => `${name} is active again`,
+  [TERMS_BACK]: () => 'Maropost took back the new terms it offered you',
 }
 /** What a partner does itself; the rest is Maropost's doing. A partner puts its own theme up and takes it down, but only Maropost does that with a profile. */
 const OWN_STEPS = { app: ['Draft', 'Submitted', 'Live'], theme: ['Submitted', 'Published', 'Unpublished'], profile: ['Draft', 'Pending approval'] }
@@ -88,8 +89,11 @@ export function activityOf(record: CompanyRecord, order: readonly string[] = [],
     if (on) news.push({ id: `account-${account.id}-${status}`, icon: 'flask-conical', text: `Account ${account.name} ${TRANSFER_NEWS[status]}`, date: on, to, own: OWN_TRANSFERS.includes(status) })
   }
   // Its tier is at the top of its portal, so a new one is no news here.
-  record.log?.forEach(({ date, note }, index, all) => { if (PARTNER_NEWS[note]) news.push({ id: `partner-${all.length - index}`, icon: 'building-2', text: PARTNER_NEWS[note](name), date, to: { name: 'PartnerHome' }, own: note === TOLD }) })
   const terms = { icon: 'file-signature', to: { name: 'PartnerSettings', query: { tab: 'agreement' } } }
+  record.log?.forEach(({ date, note }, index, all) => {
+    const at = all.length - index
+    if (PARTNER_NEWS[note]) news.push({ id: `partner-${at}`, icon: 'building-2', text: PARTNER_NEWS[note](name), date, to: { name: 'PartnerHome' }, own: note === TOLD, ...(note === TERMS_BACK && { ...terms, id: `offer-${at}` }) })
+  })
   // By its words, too: a second wish on one day gets an answer of its own.
   const wish = `wish-${record.wish?.on}-${record.wish?.text}`
   if (record.wish) news.push({ ...terms, id: wish, text: 'You asked Maropost for other terms', date: record.wish.on, own: true })

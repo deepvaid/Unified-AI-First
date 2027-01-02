@@ -1,4 +1,4 @@
-// An agency's profile in the partner directory: its fields (MEI-514), the statuses it goes through
+// An agency's profile in the agency directory: its fields (MEI-514), the statuses it goes through
 // (MEI-518) and which version the directory shows. Pure, see model.ts.
 
 import type { TagColor } from '../service/model.ts'
@@ -133,12 +133,12 @@ export function profileState(profile: AgencyProfile, day: (key: string) => strin
   const shown = inDirectory(profile)
   const older = shown && !suspended ? `. The directory still shows the version from ${day(listedOn)}` : ''
   switch (status) {
-    case 'Published': return shown ? { status, line: `${suspended ? '' : 'In the partner directory. '}Last approved ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the partner directory for now' }
-    case 'Draft': return shown ? { status: 'Published', line: 'You have changes that are not in the directory yet' } : { status, line: 'Only you can see it. Send it for approval to join the partner directory' }
+    case 'Published': return shown ? { status, line: `${suspended ? '' : 'In the agency directory. '}Last approved ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the agency directory for now' }
+    case 'Draft': return shown ? { status: 'Published', line: 'You have changes that are not in the directory yet' } : { status, line: 'Only you can see it. Send it for approval to join the agency directory' }
     case 'Pending approval': return { status, line: `Maropost is reading it${older}` }
     case 'Changes requested': return { status, line: `Maropost asked for changes${older}` }
     case 'Approved': return { status, line: 'Approved. Maropost puts it in the directory next' }
-    case 'Unpublished': return { status, line: 'Not shown in the partner directory at the moment' }
+    case 'Unpublished': return { status, line: 'Not shown in the agency directory at the moment' }
     case 'Rejected': return { status, line: `Maropost did not accept it${older}` }
   }
 }

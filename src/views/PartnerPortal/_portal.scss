@@ -119,3 +119,8 @@
 .pp-flush-table :deep(td:last-child) {
   padding-inline-end: 0 !important;
 }
+
+/* A company's name can be one long word: it breaks before it leaves its card. */
+.pp-breaks {
+  overflow-wrap: anywhere;
+}

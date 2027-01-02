@@ -38,8 +38,6 @@ const GROUPS: { key: string; label: string; holds: (entry: AgencyEntry) => boole
 ]
 const tab = ref('all')
 const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.profiles.filter(holds).length })))
-/** From this many customers on, a percent says something. */
-const ENOUGH = 5
 const rows = computed(() => admin.profiles.filter(GROUPS.find((group) => group.key === tab.value)!.holds).map(({ company, profile }) => {
   const record = network.recordOf(company.id)
   const { sent, won, share } = customersSent(record.referrals)
@@ -71,9 +69,12 @@ const HEADERS = [
   { title: 'Won', key: 'rank', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Profile', key: 'status', sortable: false },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const shown = computed(() => matchingRows(rows.value, [{ key: 'name' }, { key: 'company.tier' }, { key: 'status' }], search.value))
+/** On a phone, in place of the columns it has no room for. */
+const inShort = ({ company, customers, sent, won }: Row) =>
+  [company.tier, customers && `${customers} ${customers === 1 ? 'customer' : 'customers'}`, sent && `${won} of ${sent} won`].filter(Boolean).join(' · ')
 const profileRoute = (id: string) => ({ name: 'PartnerAdminProfile', params: { companyId: id } })
 
 function download() {
@@ -118,8 +119,12 @@ function download() {
       >
         <template #item.name="{ item }">
           <div class="d-flex align-center gap-3">
-            <PartnerMark :look="item.company.look" size="sm" />
-            <RouterLink :to="profileRoute(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
+            <!-- Not on a phone, where the names need its room. -->
+            <PartnerMark :look="item.company.look" size="sm" class="d-none d-sm-flex justify-center" />
+            <div class="min-width-0" :class="{ 'pp-breaks': !isVisible('tier') }">
+              <RouterLink :to="profileRoute(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
+              <div v-if="!isVisible('tier')" class="text-caption text-medium-emphasis">{{ inShort(item) }}</div>
+            </div>
           </div>
         </template>
         <template #item.tier="{ item }">
@@ -129,7 +134,7 @@ function download() {
         <template #item.customers="{ item }"><span class="pp-number">{{ item.customers || '—' }}</span></template>
         <template #item.rank="{ item }">
           <span class="pp-number">{{ item.sent ? `${item.won} of ${item.sent}` : '—' }}</span>
-          <div v-if="item.sent >= ENOUGH" class="text-caption text-medium-emphasis">{{ item.share }}%</div>
+          <div v-if="item.sent" class="text-caption text-medium-emphasis">{{ item.share }}%</div>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="partner" size="sm" />

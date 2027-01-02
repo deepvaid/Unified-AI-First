@@ -14,8 +14,10 @@ import { offerTerms, ownTermsIn, signAgreement } from '../../src/partners/office
 import { termsOf } from '../../src/partners/rates.ts'
 import type { CompanyRecord } from '../../src/partners/seedKit.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
-import { approvalSteps } from '../../src/partners/steps.ts'
-import { ACTIVE, SUSPENDED, forItsApps, isPartnerNotFixed, itsApps, partnerNotFixed, reactivate, suspend, tellPartnerFixed, yourApps } from '../../src/partners/suspension.ts'
+import { appSteps, approvalSteps, themeSteps } from '../../src/partners/steps.ts'
+import { appNext } from '../../src/partners/tasks.ts'
+import { figuresOf, pathsTo } from '../../src/partners/tiers.ts'
+import { ACTIVE, SUSPENDED, TERMS_BACK, noted, forItsApps, isPartnerNotFixed, itsApps, partnerNotFixed, reactivate, suspend, tellPartnerFixed, yourApps } from '../../src/partners/suspension.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
 
 const TODAY = new Date(2027, 0, 2, 10)
@@ -76,6 +78,7 @@ test('it says when it is fixed, and Maropost can say that it is not', () => {
   assert.deepEqual([told.suspended!.told, isPartnerNotFixed(told)], [{ on: DAY, note: 'Deleted.' }, false])
   const again = partnerNotFixed(told, ' One store’s copy is still there. ', DAY)
   assert.deepEqual([again.suspended!.told, again.suspended!.fix, again.suspended!.why, isPartnerNotFixed(again)], [undefined, 'One store’s copy is still there.', record.suspended!.why, true])
+  assert.equal(isPartnerNotFixed(noted(again, TERMS_BACK, DAY)), true, 'also once something else has happened since')
   assert.equal(partnerNotFixed(record, 'Nothing was said yet', DAY), record)
   assert.deepEqual(reactivate(tellPartnerFixed(again, 'Now.', DAY), DAY).log!.map((one) => one.note), [ACTIVE, 'Reported as fixed', 'Not fixed yet', 'Reported as fixed', SUSPENDED])
 })
@@ -169,4 +172,24 @@ test('a stop that a second person undoes leaves no month behind, also over the e
   assert.deepEqual(sold(unfreezeApp(stopped, '2027-02-01')), [0, appSalesAt(app)], 'one that held stays in January')
   const away = suspend({ ...first(), apps: [app] }, form({ stops: true }), '2027-01-31')
   assert.deepEqual(sold(reactivate({ ...away, apps: away.apps.map(later) }, '2027-02-01', month).apps[0]!), sold(later(app)))
+})
+
+test('an app and a theme of a suspended partner do not end as live', () => {
+  const record = suspend(first(), form({ stops: true }), DAY)
+  const live = record.apps.find((app) => app.status === 'Live')!
+  const ends = (steps: ReturnType<typeof appSteps>) => [steps.at(-1)!.title, steps.at(-1)!.state]
+  assert.deepEqual([ends(appSteps(live, String)), ends(appSteps(live, String, 'partner', true))], [['Live in the app store', 'done'], ['Out of the app store', 'stopped']])
+  assert.equal(appSteps(live, String, 'maropost', true).at(-1)!.detail, 'Back once its partner is active again.')
+  const shown = record.themes.find((theme) => theme.status === 'Published')!
+  assert.deepEqual(ends(themeSteps(shown, String, 'partner', true)), ['Out of the theme store', 'stopped'])
+  const quiet = { ...live, reviews: [] }
+  assert.deepEqual([appNext(quiet), appNext(quiet, true)], ['Nothing to do', 'Back once you are active again'])
+})
+
+test('its tier loses nothing while its apps are stopped, and asks for nothing it cannot do', () => {
+  const record = suspend(first(), form({ stops: true }), DAY)
+  assert.equal(figuresOf(record).installs, figuresOf(first()).installs)
+  const ways = (one: CompanyRecord) => pathsTo('Platinum', quillmark, one).flatMap((path) => path.act?.label ?? [])
+  assert.ok(ways(first()).includes('Refer a customer'))
+  assert.ok(!ways(record).includes('Refer a customer'), 'it can send nobody')
 })

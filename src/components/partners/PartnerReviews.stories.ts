@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** On the agency's page in the partner directory. */
+/** On the agency's page in the agency directory. */
 export const Readonly: Story = { args: { readonly: true } }
 
 /** Fewer than five: one line, without bars. */

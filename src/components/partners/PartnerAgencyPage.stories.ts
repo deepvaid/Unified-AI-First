@@ -15,7 +15,7 @@ const meta = {
       description: {
         component: `
 ## Overview
-An agency's page in the partner directory, as a merchant sees it: the stores it built first, then what it does and what
+An agency's page in the agency directory, as a merchant sees it: the stores it built first, then what it does and what
 its customers say, beside one card with its price and how to reach it. With \`headingLevel\` 1 it is the page itself; as a
 preview (2) it stands in a card. The agency's own Preview tab draws it from the form, with changes that are not saved yet.
 `,

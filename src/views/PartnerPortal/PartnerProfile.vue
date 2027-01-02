@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The agency's own profile for the partner directory: written here, sent to Maropost for approval
+// The agency's own profile for the agency directory: written here, sent to Maropost for approval
 // (MEI-514, MEI-518), previewed as a merchant will see it, with the reviews customers left.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -216,7 +216,7 @@ const LISTS = [
     </div>
 
     <template v-else-if="tab === 'preview'">
-      <p class="text-body-2 text-medium-emphasis mb-0">What a merchant sees in the partner directory{{ dirty ? ', with the changes you have not saved' : '' }}.</p>
+      <p class="text-body-2 text-medium-emphasis mb-0">What a merchant sees in the agency directory{{ portal.suspended ? ' once you are active again' : '' }}{{ dirty ? ', with the changes you have not saved' : '' }}.</p>
       <PartnerAgencyPage :company="portal.company" :fields="form" :reviews="profile.reviews" />
     </template>
 

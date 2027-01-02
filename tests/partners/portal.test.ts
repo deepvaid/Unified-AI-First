@@ -106,6 +106,11 @@ test('the store data an app uses only changes before a review', () => {
   assert.equal(accessLocked(app('Slotwise Delivery')), true)
 })
 
+test('the price check names a plan called Free once', () => {
+  const price = (names: [string, number][]) => agentChecks({ ...seedRecord('quillmark', TODAY).apps[0]!, plans: names.map(([name, amount]) => ({ id: name, name, price: amount, includes: '' })) }).find((check) => check.id === 'price')!.detail
+  assert.deepEqual([price([['Free', 0], ['Plus', 9]]), price([['Starter', 0]])], ['Free, Plus $9 a month.', 'Starter Free.'])
+})
+
 test('the review agent hands edits and personal data to a person', () => {
   const by = (one: PartnerApp) => Object.fromEntries(agentChecks(one).map((check) => [check.id, check.result]))
   assert.deepEqual(by(app('Tallyback Returns')), { listing: 'passed', links: 'passed', price: 'passed', edit: 'person', personal: 'person' })
@@ -356,4 +361,15 @@ test('a kept record that does not fit costs only itself, never the rest of the w
   const mended = usableBook(JSON.parse(JSON.stringify(torn)))!
   assert.deepEqual([mended.companyId, mended.tiers, mended.applications!.length, mended.approvals!.length, Object.keys(mended.changed)], [newBook().companyId, { fennimoor: 'Premier' }, seedApplications(TODAY).length, seedApprovals(TODAY).length, ['fennimoor']])
   for (const value of [null, 3, 'text', {}, { changed: 4 }]) assert.equal(usableBook(value), null)
+})
+
+test('what an earlier version kept reads as it is said now', () => {
+  const kept = { ...newBook(), approvals: seedApprovals(TODAY).map((one) => (one.id === 'a6' ? { ...one, companyId: 'hollowmere', terms: { share: 0.12 }, on: '2026-12-31' } : one)), changed: { larkfield: seedRecord('larkfield', TODAY) } }
+  kept.changed.larkfield.profile!.events[0]!.note = 'In the partner directory'
+  const now = usableBook(JSON.parse(JSON.stringify(kept)))!
+  const request = now.approvals!.find((one) => one.id === 'a6')!
+  assert.deepEqual([request.companyId, request.terms, request.on, now.approvals!.length], ['dovetide', { share: 0.15 }, '2026-12-31', kept.approvals.length], 'the sample request nobody could sign')
+  assert.equal(now.changed.larkfield!.profile!.events[0]!.note, 'In the agency directory')
+  const decided = { ...kept, approvals: kept.approvals.map((one) => (one.id === 'a6' ? { ...one, answer: { as: 'Declined', by: 'you', on: '2027-01-02', note: 'No.' } } : one)) }
+  assert.equal(usableBook(JSON.parse(JSON.stringify(decided)))!.approvals!.find((one) => one.id === 'a6')!.companyId, 'hollowmere', 'not one that somebody decided')
 })

@@ -12,7 +12,7 @@ import { workPicture } from '@/partners/pictures'
 import type { ProfileFields } from '@/partners/profile'
 import { formatCurrency } from '@/utils/formatCurrency'
 
-// An agency's page in the partner directory, as a merchant sees it: who it is, the stores it built, what it does and
+// An agency's page in the agency directory, as a merchant sees it: who it is, the stores it built, what it does and
 // for whom, how to reach it, and what its customers say. The agency's own preview draws it from the form, in a card.
 
 const props = withDefaults(defineProps<{

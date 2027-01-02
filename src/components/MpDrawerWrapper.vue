@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, ref, useId } from 'vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useOneClickOpens } from '@/composables/useOneClickOpens'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 import {
   mp_component_drawer_width_sm,
@@ -68,6 +69,8 @@ const DRAWER_WIDTHS = {
 } as const
 
 const drawerWidth = computed(() => DRAWER_WIDTHS[props.size])
+
+useOneClickOpens(() => model.value)
 
 const titleId = useId()
 const bodyId = useId()
@@ -310,6 +313,8 @@ const { atTop, atBottom } = useScrollEdges(body)
   font-weight: var(--mp-fontWeight-bold);
   letter-spacing: var(--mp-letterSpacing-snug);
   line-height: var(--mp-lineHeight-snug);
+  /* A name can be one long word: it breaks before it runs under the close button. */
+  overflow-wrap: break-word;
 }
 
 .mp-drawer-wrapper__subtitle {
