@@ -4,13 +4,15 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerRating from './PartnerRating.vue'
 import type { PartnerReview } from '@/partners/model'
 import { ratingOf, ratingSplit } from '@/partners/model'
+import { shopPicture } from '@/partners/pictures'
 import { needsReply } from '@/partners/tasks'
 import { useToast } from '@/composables/useToast'
 import { calendarDay } from '@/utils/displayDate'
 
 // The reviews customers left on an app or an agency: the average with how many gave each number of
 // stars, then each review with the partner's reply, which can be written, changed and removed. The
-// ones that wait for an answer come first. `readonly` shows them as a customer sees them.
+// ones that wait for an answer come first. `readonly` shows them as a customer sees them. Fewer than five reviews have
+// no bars: they would be mostly empty, and the reviews themselves are right below.
 
 const props = defineProps<{
   reviews: PartnerReview[]
@@ -60,18 +62,19 @@ function send(id: string) {
 </script>
 
 <template>
-  <div v-if="!rating" class="partner-reviews__none">
+  <p v-if="!rating && readonly" class="partner-reviews__yet"><span>No reviews yet.</span><slot name="action" /></p>
+  <div v-else-if="!rating" class="partner-reviews__none">
     <MpEmptyState icon="star" title="No reviews yet" :description="`Reviews of ${subject} show here once a customer writes one.`" />
     <slot name="action" />
   </div>
   <div v-else ref="root" class="partner-reviews">
     <div class="partner-reviews__summary">
-      <div>
+      <div :class="{ 'partner-reviews__short': rating.count < 5 }">
         <div class="mp-kpi-value">{{ rating.average.toFixed(1) }}</div>
         <PartnerRating :average="rating.average" size="md" />
-        <div class="text-caption text-medium-emphasis mt-1">From {{ rating.count }} {{ rating.count === 1 ? 'review' : 'reviews' }}</div>
+        <div class="text-caption text-medium-emphasis">From {{ rating.count }} {{ rating.count === 1 ? 'review' : 'reviews' }}</div>
       </div>
-      <ul class="partner-reviews__split" aria-label="Reviews by number of stars">
+      <ul v-if="rating.count >= 5" class="partner-reviews__split" aria-label="Reviews by number of stars">
         <li v-for="row in split" :key="row.stars">
           <span class="partner-reviews__stars">{{ row.stars }} {{ row.stars === 1 ? 'star' : 'stars' }}</span>
           <v-progress-linear :model-value="(row.count / rating.count) * 100" color="primary" height="6" rounded aria-hidden="true" />
@@ -82,6 +85,8 @@ function send(id: string) {
     </div>
 
     <article v-for="review in ordered" :key="review.id" class="partner-reviews__one" :aria-label="`Review by ${review.store}`">
+      <img v-if="shopPicture(review.store)" :src="shopPicture(review.store)" alt="" class="partner-reviews__shop" width="160" height="160" loading="lazy">
+      <span v-else class="partner-reviews__shop" aria-hidden="true">{{ review.store.slice(0, 1) }}</span>
       <header class="partner-reviews__head">
         <span class="font-weight-medium">{{ review.store }}</span>
         <PartnerRating :average="review.rating" />
@@ -116,6 +121,17 @@ function send(id: string) {
   font-size: var(--mp-fontSize-14);
 }
 
+.partner-reviews__yet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-8) var(--mp-space-24);
+  margin: 0;
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-14);
+}
+
 .partner-reviews__none {
   display: flex;
   flex-direction: column;
@@ -126,11 +142,26 @@ function send(id: string) {
   margin-inline-start: auto;
 }
 
+@media (max-width: 600px) {
+  .partner-reviews__action {
+    margin-inline-start: 0;
+  }
+}
+
 .partner-reviews__summary {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--mp-space-16) var(--mp-space-40);
   padding-bottom: var(--mp-space-20);
+}
+
+/* A few reviews: one line, with no bars beside it to fill the height. */
+.partner-reviews__short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--mp-space-12);
 }
 
 .partner-reviews__split {
@@ -157,12 +188,30 @@ function send(id: string) {
   font-variant-numeric: tabular-nums;
 }
 
+/* The shop that wrote it stands beside all it says. */
 .partner-reviews__one {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--mp-space-10);
-  padding-block: var(--mp-space-16);
+  gap: var(--mp-space-8);
+  min-height: calc(var(--mp-space-48) + 2 * var(--mp-space-20));
+  padding: var(--mp-space-20) 0 var(--mp-space-20) calc(var(--mp-space-48) + var(--mp-space-16));
   border-top: 1px solid var(--border-subtle);
+}
+
+.partner-reviews__shop {
+  position: absolute;
+  inset: var(--mp-space-20) auto auto 0;
+  display: grid;
+  place-items: center;
+  width: var(--mp-space-48);
+  height: var(--mp-space-48);
+  border-radius: var(--mp-radius-12);
+  background: var(--surface-secondary);
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-18);
+  font-weight: var(--mp-fontWeight-semibold);
+  object-fit: cover;
 }
 
 .partner-reviews__one:last-child {
@@ -177,10 +226,8 @@ function send(id: string) {
 }
 
 .partner-reviews__reply {
-  padding: var(--mp-space-10) var(--mp-space-14);
-  border-radius: var(--mp-radius-12);
-  background: var(--surface-secondary);
-  color: var(--on-surface);
+  padding-inline-start: var(--mp-space-14);
+  border-inline-start: 2px solid var(--border-default);
 }
 
 .partner-reviews__form {

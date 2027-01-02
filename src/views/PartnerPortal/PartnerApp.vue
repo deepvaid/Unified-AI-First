@@ -41,6 +41,7 @@ import {
 import { ratesNote } from '@/partners/rates'
 import { checkState } from '@/partners/maropost'
 import { hasUnsentReply, ratingOf } from '@/partners/model'
+import { pictureOf } from '@/partners/pictures'
 import { appSteps } from '@/partners/steps'
 import { shownStatus } from '@/partners/suspension'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -99,11 +100,12 @@ const nameProblem = computed(() => (typed.value ? portal.nameProblem(typed.value
 
 /** The form's pictures as `<img>` sources, and back: a drawn one keeps its short name. */
 const hue = computed(() => app.value?.look.hue ?? 'blue')
+const sourceOf = (picture: string) => (app.value ? pictureOf(app.value, picture)?.src : undefined) ?? pictureSrc(picture, hue.value)
 const pictures = computed({
-  get: () => (form.value?.pictures ?? []).map((picture) => pictureSrc(picture, hue.value)),
+  get: () => (form.value?.pictures ?? []).map(sourceOf),
   set: (sources) => {
     if (!form.value) return
-    const known = new Map(form.value.pictures.map((picture) => [pictureSrc(picture, hue.value), picture]))
+    const known = new Map(form.value.pictures.map((picture) => [sourceOf(picture), picture]))
     form.value.pictures = sources.map((source) => known.get(source) ?? source)
   },
 })
@@ -327,7 +329,7 @@ const figures = computed(() => (app.value
         <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.sendNote || (dirty ? 'Save it, then send it for review.' : app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Approval, then send it back.' : 'You can send it for review.')" @go="goTo" />
         <div>
           <h2 class="mp-section-title mb-3">In the app store</h2>
-          <PartnerAppCard :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
+          <PartnerAppCard :app-id="app.id" :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
         </div>
       </div>
     </div>

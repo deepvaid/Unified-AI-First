@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The directory's filters: one group a question, each value with how many agencies it would show. Beside the list
-// on a wide window, in a drawer on a narrow one. The first two groups are open, and any that is in use.
+// on a wide window, in a drawer on a narrow one. The first group is open, and any that is in use.
 import { computed } from 'vue'
 import type { AgencyEntry, AgencyQuery, DirectoryFilter } from '@/partners/directory'
 import { DIRECTORY_FILTERS, TIER_NOTE, filterChoices } from '@/partners/directory'
@@ -11,11 +11,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ choose: [filter: DirectoryFilter, values: string[]] }>()
 
-const groups = computed(() => DIRECTORY_FILTERS.map(({ id, label }, index) => ({
+/** Which groups start open. After that they are the visitor's to open and close: taking back a choice does not shut its group. */
+const open = new Set<DirectoryFilter>(DIRECTORY_FILTERS.filter(({ id }, index) => index < 1 || props.query.chosen[id].length).map(({ id }) => id))
+const groups = computed(() => DIRECTORY_FILTERS.map(({ id, label }) => ({
   id,
   label,
   chosen: props.query.chosen[id],
-  open: index < 2 || props.query.chosen[id].length > 0,
+  open: open.has(id),
   choices: filterChoices(props.all, props.query, id),
 })).filter((group) => group.choices.length))
 
@@ -93,7 +95,7 @@ function toggle(filter: DirectoryFilter, value: string, on: boolean) {
 }
 
 .directory-filters__choice {
-  margin-inline-start: calc(-1 * var(--mp-space-8));
+  margin-inline-start: calc(-1 * var(--mp-space-6));
 }
 
 .directory-filters__choice :deep(.v-label) {
@@ -101,6 +103,7 @@ function toggle(filter: DirectoryFilter, value: string, on: boolean) {
   justify-content: space-between;
   gap: var(--mp-space-8);
   width: 100%;
+  padding-inline-start: var(--mp-space-4);
   font-size: var(--mp-fontSize-14);
   opacity: 1;
 }

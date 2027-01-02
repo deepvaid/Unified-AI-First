@@ -28,7 +28,7 @@ export interface PartnerTheme {
   industry: string
   summary: string
   look: PartnerLook
-  /** A drawing (appArt.ts). */
+  /** Its home page: a drawing (appArt.ts), or a file. */
   picture: string
   /** Where the newest version stands. */
   status: ThemeStatus

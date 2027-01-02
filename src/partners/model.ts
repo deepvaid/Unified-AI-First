@@ -22,6 +22,8 @@ export interface PartnerLook {
   hue: TagColor
   icon?: string
   initials?: string
+  /** Its logo, which shows instead of the icon or the initials. */
+  logo?: string
 }
 
 export interface PartnerCompany {

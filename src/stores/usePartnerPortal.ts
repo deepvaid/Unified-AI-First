@@ -8,13 +8,14 @@ import type { Approval } from '@/partners/approvals'
 import { openFor, tellFixed as toldFixed, termsTopic } from '@/partners/approvals'
 import type { AppListing, PartnerApp } from '@/partners/apps'
 import { accessLocked, appNameProblem, listingLocked, newApp, nextAppId, publishApp, submitApp, withdrawApp } from '@/partners/apps'
-import { earnedThisYear, nextPayout, statementsFor } from '@/partners/earnings'
+import { earnedThisYear, nextPayout, statementFor, statementsFor } from '@/partners/earnings'
 import { approvedByAgent } from '@/partners/maropost'
 import { NEW_ROUTES } from '@/partners/menu'
 import { slugOf, withReply } from '@/partners/model'
 import { agreementSigned } from '@/partners/office'
 import type { AgencyProfile, ProfileFields } from '@/partners/profile'
 import { newProfile, saveProfile, submitProfile, withdrawProfile } from '@/partners/profile'
+import { termsOf } from '@/partners/rates'
 import type { ReferralForm } from '@/partners/referrals'
 import { activeCustomers, newReferral, nextReferralId } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
@@ -67,6 +68,13 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** How far the next tier is, for each kind of partner this one is; none at the top. */
   const tierPaths = computed(() => { const next = tierAbove(company.value.tier); return next ? pathsTo(next, company.value, record.value) : [] })
   const tierStanding = computed(() => standing(company.value, record.value))
+  /** What this month would bring more at the next tier, with the same customers and sales. */
+  const tierGain = computed(() => {
+    const tier = tierAbove(company.value.tier)
+    if (!tier) return 0
+    const month = statements.value[statements.value.length - 1]!
+    return statementFor(month.month, record.value, now, termsOf({ ...company.value, tier }, ownTerms.value)).total - month.total
+  })
   const inView = ({ to }: { to: PortalPlace }) => !todayOnly.value || !NEW_ROUTES.includes(to.name)
   const tasks = computed(() => partnerTasks(record.value).filter(inView))
   /** What has to be added before Maropost can pay. */
@@ -206,7 +214,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, wish, askForTerms, takeWishBack, closeAnswer,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tierGain, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, wish, askForTerms, takeWishBack, closeAnswer,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, tellFixed, replaceSandboxKey, replyOnApp,

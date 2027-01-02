@@ -9,6 +9,7 @@ import type { PartnerApp } from './apps.ts'
 import { NO_ACCESS } from './apps.ts'
 import type { PartnerCompany } from './model.ts'
 import type { ProfileFields } from './profile.ts'
+import { withLogo, withPicture } from './pictures.ts'
 import { newProfile } from './profile.ts'
 import type { CompanyRecord, CompanyWork } from './seedKit.ts'
 import { seedKit } from './seedKit.ts'
@@ -16,20 +17,23 @@ import { seedApprovals, seedOffice } from './seedsOffice.ts'
 import { suspend, tellPartnerFixed } from './suspension.ts'
 import { OTHER_PARTNERS, otherRecord } from './seedsOthers.ts'
 
+const withLogos = (companies: PartnerCompany[]): PartnerCompany[] => companies.map((one) => ({ ...one, look: { ...one.look, logo: `/partners/companies/${one.id}.svg` } }))
+
 /** The ones the prototype signs in as. */
-export const PARTNER_COMPANIES: PartnerCompany[] = [
+export const PARTNER_COMPANIES: PartnerCompany[] = withLogos([
   { id: 'quillmark', name: 'Quillmark Labs', types: ['app', 'agency'], tier: 'Premier', since: 2023, look: { hue: 'violet', initials: 'QL' } },
   { id: 'fennimoor', name: 'Fennimoor Studio', types: ['agency'], tier: 'Plus', since: 2024, look: { hue: 'orange', initials: 'FS' } },
   { id: 'pennant-rye', name: 'Pennant & Rye Advisory', types: ['advisor'], tier: 'Select', since: 2025, look: { hue: 'green', initials: 'PR' } },
   { id: 'dovetide', name: 'Dovetide Apps', types: ['app'], tier: 'Select', since: 2026, look: { hue: 'sky', initials: 'DA' } },
-]
+])
 
-/** Every partner Maropost has. */
-export const ALL_PARTNERS: PartnerCompany[] = [...PARTNER_COMPANIES, ...OTHER_PARTNERS]
+/** Every partner Maropost has, each with its logo (scripts/partner-pictures/). */
+export const ALL_PARTNERS: PartnerCompany[] = [...PARTNER_COMPANIES, ...withLogos(OTHER_PARTNERS)]
 
 /** What two people decided before, or one could not wait with, has happened already. */
 export function seedRecord(companyId: string, today: Date): CompanyRecord {
-  const first: CompanyRecord = { ...seedWork(companyId, today), ...seedOffice(companyId, today) }
+  const [work, office] = [seedWork(companyId, today), seedOffice(companyId, today)]
+  const first: CompanyRecord = { ...work, ...office, apps: work.apps.map((app) => ({ ...app, look: withLogo(app.id, app.look) })), themes: office.themes.map(withPicture) }
   const done = seedApprovals(today).filter((one) => one.companyId === companyId && (one.urgent || one.answer?.as === 'Approved'))
   const record = done.reduce((was, one): CompanyRecord => {
     const on = one.answer?.on ?? one.on
@@ -56,7 +60,7 @@ function seedWork(companyId: string, today: Date): CompanyWork {
         summary: 'Let shoppers pick a delivery day and time at checkout',
         description: 'Slotwise adds a delivery calendar to your checkout. You set the days you deliver, how many orders fit in each slot and how much notice you need. Shoppers see only the slots that are still free, and the one they choose is printed on the packing slip.',
         features: ['A delivery calendar at checkout', 'A limit on orders for each slot', 'Cut-off times and days off', 'The chosen slot on every packing slip'],
-        pictures: ['art:calendar', 'art:list', 'art:settings'],
+        pictures: ['art:calendar', 'art:list'],
         plans: [
           { id: 'starter', name: 'Starter', price: 19, includes: 'One location, up to 300 orders a month' },
           { id: 'growth', name: 'Growth', price: 49, includes: 'Every location, any number of orders' },
@@ -169,7 +173,7 @@ function seedWork(companyId: string, today: Date): CompanyWork {
         summary: 'Size advice on product pages, from your own size charts',
         description: 'Fitline asks a shopper two short questions and suggests a size from the chart you already have. It learns from returns: when a size keeps coming back as too small, it says so on the product page.',
         features: ['Two questions, one suggested size', 'Uses your own size charts', 'Warns when an item runs small'],
-        pictures: ['art:sizes'],
+        pictures: ['art:sizes', 'art:list'],
         plans: [{ id: 'standard', name: 'Standard', price: 25, includes: 'Any number of products' }],
         docsUrl: 'https://quillmark.example/fitline/set-up',
         access: { ...NO_ACCESS, products: 'view', orders: 'view', customers: 'view', storefront: 'edit' },
@@ -221,9 +225,9 @@ function seedWork(companyId: string, today: Date): CompanyWork {
       languages: ['English', 'French'],
       projectsFrom: 4000,
       work: [
-        { store: 'Harbour Lane Books', what: '14,000 titles moved over a weekend', picture: 'art:storefront', hue: 'sky' },
-        { store: 'Pine & Paddle Outfitters', what: 'A calendar to rent canoes and tents', picture: 'art:calendar', hue: 'green' },
-        { store: 'Copper Kettle Kitchen', what: 'Search that finds what people mean', picture: 'art:storefront', hue: 'orange' },
+        { store: 'Harbour Lane Books', what: '14,000 titles moved over a weekend', picture: '/partners/stores/harbour-lane-books.jpg', hue: 'sky' },
+        { store: 'Pine & Paddle Outfitters', what: 'A calendar to rent canoes and tents', picture: '/partners/stores/pine-paddle-outfitters.jpg', hue: 'green' },
+        { store: 'Copper Kettle Kitchen', what: 'Search that finds what people mean', picture: '/partners/stores/copper-kettle-kitchen.jpg', hue: 'orange' },
       ],
     }
     return {

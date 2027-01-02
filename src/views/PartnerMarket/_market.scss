@@ -7,14 +7,22 @@
   gap: var(--mp-space-24);
 }
 
-/* The way back to the list, above a page. */
-.pm-back {
-  min-height: var(--mp-space-32);
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--mp-space-4);
-  font-size: var(--mp-fontSize-14);
+/* One app, or one agency: wide air between its parts. */
+.pm-page--one {
+  gap: var(--mp-space-40);
+}
+
+.pm-title {
+  margin: 0 0 var(--mp-space-20);
+  font-size: var(--mp-fontSize-20);
+  font-weight: var(--mp-fontWeight-semibold);
+  letter-spacing: var(--mp-letterSpacing-snug);
+}
+
+/* A word beside a button. */
+.pm-note {
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
 }
 
 /* The page's title, what it is, and the search. */
@@ -45,13 +53,34 @@
   font-size: var(--mp-fontSize-14);
 }
 
+/* The order stays at the end of the line. */
+.pm-found > :first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
 .pm-sort {
   width: 170px;
   flex: none;
 }
 
-.pm-grid {
+/* App tiles under a heading, three in a row. */
+.pm-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--mp-space-20);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mp-space-32) var(--mp-space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One under the other they are their words: a picture as wide as the page would outdo the app's own. */
+@media (max-width: 760px) {
+  .pm-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pm-tiles :deep(.app-tile__picture) {
+    display: none;
+  }
 }

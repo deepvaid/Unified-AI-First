@@ -3,9 +3,10 @@
 
 import { BACK, FROZE, NOT_FIXED, TOLD, UNFROZEN } from './approvals.ts'
 import { daysBetween } from './maropost.ts'
-import type { PartnerLook } from './model.ts'
+import type { PartnerLook, PartnerReview } from './model.ts'
 import { TAKEN_BACK } from './model.ts'
 import type { CompanyRecord } from './seedKit.ts'
+import { needsReply } from './tasks.ts'
 import { LINK } from './referrals.ts'
 import { ACTIVE, SUSPENDED, TERMS_BACK } from './suspension.ts'
 
@@ -111,3 +112,17 @@ export const newsOf = (activity: readonly Activity[], read: readonly string[], t
   activity
     .filter((one) => !one.own && daysBetween(one.date, today) <= 60)
     .map((one) => ({ ...one, read: daysBetween(one.date, today) > 7 || read.includes(one.id) }))
+
+export interface SaidOfUs {
+  review: PartnerReview
+  /** What it is about: an app by its name, or "Your agency". */
+  about: string
+  to: PortalPlace
+}
+/** The newest reviews of everything a partner makes and does, in the customers' own words. The ones that wait for an answer are among its tasks. */
+export function saidOfUs({ apps, profile }: Pick<CompanyRecord, 'apps' | 'profile'>, count = 3): SaidOfUs[] {
+  return [
+    ...apps.flatMap((app) => app.reviews.map((review): SaidOfUs => ({ review, about: app.name, to: { name: 'PartnerApp', params: { appId: app.id }, query: { tab: 'reviews' } } }))),
+    ...(profile?.reviews ?? []).map((review): SaidOfUs => ({ review, about: 'Your agency', to: { name: 'PartnerProfile', query: { tab: 'reviews' } } })),
+  ].filter(({ review }) => !needsReply(review)).sort((a, b) => b.review.date.localeCompare(a.review.date)).slice(0, count)
+}

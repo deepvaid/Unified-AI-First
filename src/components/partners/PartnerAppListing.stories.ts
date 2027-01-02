@@ -12,11 +12,11 @@ const meta = {
       description: {
         component: `
 ## Overview
-Everything an app's listing says: pictures, what it does, its plans, the store data it uses and where to get help. The
-app store shows it to merchants, and Maropost's reviewer reads the same. The default slot follows the description (its
-reviews). \`side\` is the way to get the app: at the end of the narrow column, where it stays in view while the reviews are
-read. With \`installed\` it comes first and says where to get help, so the Help card is left out. In one column the plans
-and \`side\` are above the reviews.
+Everything an app's listing says: its pictures with what each shows, what it does, the store data it uses, where to get
+help, and its plans. The app store shows it to merchants, and Maropost's reviewer reads the same. The default slot is at
+the end (its reviews). The plans are in the one card of the page, which stays in view while the reviews are read; \`side\`
+is under them, the way to get the app. With \`plan\`, the plan of a store that has the app, \`side\` is above them and says
+what to do next. In one column the card stands between what the app does and the rest.
 `,
       },
     },
@@ -28,19 +28,19 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** On a store that has the app: what `side` says comes first. */
+/** On a store that has the app: what `side` says comes first, and its plan is marked. */
 export const Installed: Story = {
-  args: { installed: true },
+  args: { plan: 'starter' },
   render: (args) => ({
     components: { PartnerAppListing },
     setup: () => ({ args }),
     template: `
       <PartnerAppListing v-bind="args">
-        <template #side><v-card flat border rounded="lg" class="mp-card-inset">To set it up, follow the guide: quillmark.example/slotwise/set-up</v-card></template>
+        <template #side><p class="mb-0">To set it up, follow the guide: quillmark.example/slotwise/set-up</p></template>
       </PartnerAppListing>
     `,
   }),
 }
 
-/** One picture and one plan: no small pictures to choose from. */
-export const Small: Story = { args: { app: seedRecord('quillmark', new Date()).apps[4]! } }
+/** One picture, without a line under it, and one plan: an app somebody has just added. */
+export const Small: Story = { args: { app: { ...seedRecord('quillmark', new Date()).apps[4]!, id: '1999', pictures: ['art:sizes'] } } }

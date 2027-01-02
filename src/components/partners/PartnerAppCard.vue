@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
 import PartnerMark from './PartnerMark.vue'
 import PartnerRating from './PartnerRating.vue'
-import { pictureSrc } from '@/partners/appArt'
 import type { AppPlan } from '@/partners/apps'
 import { priceFrom } from '@/partners/apps'
 import type { PartnerLook, PartnerReview } from '@/partners/model'
 import { ratingOf } from '@/partners/model'
+import { storePicture } from '@/partners/pictures'
 
-// An app as a store finds it in the app store: its main picture, mark, name, who makes it, one line and
-// the price. On the listing form it follows what is being typed, so gaps are named rather than left out.
+// An app on its listing form: its main picture, logo, name, who makes it, one line and the price, as they are being
+// typed, so gaps are named rather than left out. In the app store itself it is a PartnerAppTile.
 
 const props = defineProps<{
+  appId: string
   name: string
   maker: string
   look: PartnerLook
@@ -20,18 +20,15 @@ const props = defineProps<{
   pictures: string[]
   plans: AppPlan[]
   reviews: PartnerReview[]
-  /** The visiting store has it. */
-  installed?: boolean
-  /** The app's page: the whole card is a link to it. */
-  to?: RouteLocationRaw
 }>()
 
 const rating = computed(() => ratingOf(props.reviews))
+const picture = computed(() => storePicture({ id: props.appId, pictures: props.pictures, look: props.look }))
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="partner-app-card" :to="to">
-    <img v-if="pictures[0]" :src="pictureSrc(pictures[0], look.hue)" :alt="`${name || 'The app'}, main picture`" class="partner-app-card__picture">
+  <v-card flat border rounded="lg" class="partner-app-card">
+    <img v-if="picture" :src="picture" :alt="`${name || 'The app'}, main picture`" class="partner-app-card__picture">
     <div v-else class="partner-app-card__picture partner-app-card__picture--none">No picture yet</div>
     <div class="partner-app-card__body">
       <PartnerMark :look="look" />
@@ -42,8 +39,7 @@ const rating = computed(() => ratingOf(props.reviews))
         <div class="partner-app-card__foot">
           <PartnerRating v-if="rating" :average="rating.average" :count="rating.count" />
           <span v-else>No reviews yet</span>
-          <span v-if="installed" class="partner-app-card__have"><v-icon size="14" aria-hidden="true">circle-check</v-icon>On your store</span>
-          <span v-else>{{ priceFrom(plans) }}</span>
+          <span>{{ priceFrom(plans) }}</span>
         </div>
       </div>
     </div>
@@ -63,13 +59,6 @@ const rating = computed(() => ratingOf(props.reviews))
   object-fit: cover;
 }
 
-/* On a phone a list of apps is its words. The partner's own preview, which is no link, keeps its picture. */
-@media (max-width: 600px) {
-  .partner-app-card.v-card--link .partner-app-card__picture {
-    display: none;
-  }
-}
-
 .partner-app-card__picture--none {
   display: grid;
   place-items: center;
@@ -83,14 +72,6 @@ const rating = computed(() => ratingOf(props.reviews))
   gap: var(--mp-space-14);
   padding: var(--mp-component-card-padding);
   overflow-wrap: anywhere;
-}
-
-.partner-app-card__have {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-4);
-  color: var(--pos-ink);
-  font-weight: var(--mp-fontWeight-medium);
 }
 
 .partner-app-card__foot {

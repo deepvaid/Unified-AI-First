@@ -64,7 +64,19 @@ test('an app has an address of its own, and suggests others that are near it', (
   assert.equal(near[0], 'Giftwell Notes')
   assert.ok(near.includes('Parcelwatch Tracking'))
   assert.ok(!near.includes('Slotwise Delivery'))
+  assert.ok(!names(othersLike(made, found, { 1043: {} })).includes('Giftwell Notes'), 'the store has it')
   assert.equal(slugOf('Cobble & Quay'), 'cobble-quay')
+})
+
+test('every app in the store is suggested somewhere, and none is suggested everywhere', () => {
+  const live = inAppStore(made)
+  const times = new Map(live.map((one) => [one.app.name, 0]))
+  for (const one of live) {
+    const near = othersLike(made, one)
+    assert.equal(near.length, 3, one.app.name)
+    for (const { app: { name } } of near) times.set(name, times.get(name)! + 1)
+  }
+  for (const [name, count] of times) assert.ok(count > 0 && count < live.length - 1, `${name}: ${count}`)
 })
 
 /* ── The merchant ── */

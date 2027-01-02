@@ -14,8 +14,8 @@ const meta = {
       description: {
         component: `
 ## Overview
-The reviews customers left on an app or an agency: the average, how many gave each number of stars, then each
-review with the partner's reply. The ones that wait for an answer (three stars or fewer, no reply) come first.
+The reviews customers left on an app or an agency: the average, from five reviews up how many gave each number of stars,
+then each review with a picture of the shop that wrote it and the partner's reply. The ones that wait for an answer (three stars or fewer, no reply) come first.
 \`readonly\` shows them as a customer sees them, newest first and with nothing to press.
 `,
       },
@@ -31,4 +31,10 @@ export const Default: Story = {}
 /** On the agency's page in the agency directory. */
 export const Readonly: Story = { args: { readonly: true } }
 
+/** Fewer than five: one line, without bars. */
+export const AFew: Story = { args: { reviews: app.reviews.slice(0, 3), readonly: true } }
+
 export const NoReviews: Story = { args: { reviews: [] } }
+
+/** To a customer it is one line. */
+export const NoReviewsReadonly: Story = { args: { reviews: [], readonly: true } }

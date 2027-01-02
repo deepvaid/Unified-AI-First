@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-home-first-thing',
+    date: '2027-01-02',
+    title: 'The partner portal says what to do first',
+    body: 'Home shows the most urgent task on its own, with the app it is about, and quotes what stores say. My apps and Themes show each one by its picture, and My apps links to what is next. Your tier says what the next one is worth, and where merchants see you.',
+    area: 'Platform',
+    to: { name: 'PartnerHome' },
+  },
+  {
+    id: 'agencies-by-their-work',
+    date: '2027-01-02',
+    title: 'Agencies are shown by the stores they built',
+    body: 'In the agency directory each one stands beside a store it made and what that store says about it. Its page opens with all of them, and one card keeps its price and contact in view.',
+    area: 'Platform',
+    to: { name: 'PartnerDirectory' },
+  },
+  {
+    id: 'app-store-front',
+    date: '2027-01-02',
+    title: 'A new look for the partner app store',
+    body: 'Apps are grouped by what a store wants done, and each one is shown at work in one of the demo stores. An app’s own page also shows what the merchant sees, and keeps its plans and Install in view.',
+    area: 'Platform',
+    to: { name: 'PartnerAppStore' },
+  },
+  {
     id: 'made-today-dated-today',
     date: '2027-01-02',
     title: 'What you make today is dated today',

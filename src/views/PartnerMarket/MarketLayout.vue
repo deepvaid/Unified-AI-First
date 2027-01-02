@@ -39,6 +39,11 @@ const market = usePartnerMarket()
 </template>
 
 <style scoped>
+/* What is reached with Shift and Tab stops below the bar, not behind it. */
+:global(html:has(.pm-bar)) {
+  scroll-padding-top: calc(var(--mp-space-64) + var(--mp-space-16));
+}
+
 /* The page background the admin's pages have (shell-variants.css), without its dots. */
 .pm-site {
   display: flex;
