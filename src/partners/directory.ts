@@ -3,7 +3,7 @@
 
 import type { PartnerCompany, PartnerTier } from './model.ts'
 import { PARTNER_TIERS, slugOf, weightedRating } from './model.ts'
-import type { AgencyProfile, ProfileFields } from './profile.ts'
+import type { AgencyProfile, AgencyWork, ProfileFields } from './profile.ts'
 import { COUNTRIES, INDUSTRIES, LANGUAGES, SERVICES, inDirectory } from './profile.ts'
 
 export interface AgencyEntry {
@@ -44,6 +44,12 @@ export function orderNote({ sort, text }: Pick<AgencyQuery, 'sort' | 'text'>): s
   if (sort === 'rating') return 'By rating and number of reviews.'
   if (sort !== 'recommended') return ''
   return text.trim() ? 'Best match first, then tier, then rating and number of reviews.' : 'Highest tier first, then rating and number of reviews. Maropost sets the tier.'
+}
+
+/** The store an agency is shown with in the list: one that says something good about it, in its own words, before one that does not. */
+export function workToShow({ fields, profile }: ListedAgency): { work: AgencyWork; said: string } | undefined {
+  const shown = fields.work.map((work) => ({ work, said: profile.reviews.find((review) => review.store === work.store && review.rating >= 4)?.text ?? '' }))
+  return shown.find(({ said }) => said) ?? shown[0]
 }
 
 /** What a tier is, for somebody who only sees its name. */
@@ -154,6 +160,10 @@ export function findAgencies(all: readonly AgencyEntry[], query: AgencyQuery): L
     .sort((a, b) => ORDER[query.sort](a, b) || a.agency.company.name.localeCompare(b.agency.company.name))
     .map(({ agency }) => agency)
 }
+
+/** Where an agency stands in the whole list, from 1; 0 when merchants do not see it. */
+export const placeOf = (all: readonly AgencyEntry[], companyId: string): number =>
+  findAgencies(all, { text: '', chosen: noChoice(), sort: 'recommended' }).findIndex(({ company }) => company.id === companyId) + 1
 
 /** How many agencies stand on one page of the directory. */
 export const AGENCIES_A_PAGE = 20

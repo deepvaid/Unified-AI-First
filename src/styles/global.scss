@@ -122,6 +122,8 @@
 .mp-meta-value,
 .mp-label-value dd {
   margin: 0;
+  /* One long word, such as a company's name, stays in its column. */
+  overflow-wrap: anywhere;
   font-size: var(--mp-text-metaValue-fontSize);
   font-weight: var(--mp-text-metaValue-fontWeight);
   line-height: var(--mp-text-metaValue-lineHeight);
@@ -166,7 +168,6 @@
 }
 .mp-label-value--inline dd {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* A link in body copy or a table cell: the accent colour, underline on hover and focus. */

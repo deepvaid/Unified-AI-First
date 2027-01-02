@@ -2,7 +2,7 @@
 // of the monthly statements App billing shows (earnings.ts), so no two pages can disagree. Pure, see model.ts.
 
 import type { PartnerApp } from './apps.ts'
-import { storesAt } from './apps.ts'
+import { payingAt, storesAt } from './apps.ts'
 import type { Statement } from './earnings.ts'
 import { sumOf } from './earnings.ts'
 import type { PartnerCompany } from './model.ts'
@@ -26,15 +26,20 @@ export function salesOf(appId: string, statements: readonly Statement[]): AppSal
 export interface AppReport extends AppSales {
   app: PartnerApp
   company: PartnerCompany
-  /** Stores that used it at the end of the month. */
+  /** Stores that used it at the end of the month, and the ones among them that paid. */
   stores: number
+  paying: number
 }
 /** Every app that stores had in a month, most sales first. Together they are that month's "Stores paid for apps" on App billing. */
 export const salesByApp = (accounts: readonly { company: PartnerCompany; statements: readonly Statement[]; apps: readonly PartnerApp[] }[], month: string): AppReport[] =>
   accounts.flatMap(({ company, statements, apps }) => {
     const statement = statements.filter((one) => one.month.key === month)
-    return apps.map((app) => ({ app, company, stores: statement[0] ? storesAt(app, statement[0].month.ago) : 0, ...salesOf(app.id, statement) }))
+    const ago = statement[0]?.month.ago
+    return apps.map((app) => ({ app, company, stores: ago === undefined ? 0 : storesAt(app, ago), paying: ago === undefined ? 0 : payingAt(app, ago), ...salesOf(app.id, statement) }))
   }).filter((one) => one.stores || one.sales).sort((a, b) => b.sales - a.sales || b.stores - a.stores || a.app.name.localeCompare(b.app.name))
+
+/** Under a number of stores, when not all of them pay: "96 pay". */
+export const payText = (paying: number): string => (paying ? `${paying.toLocaleString('en-US')} ${paying === 1 ? 'pays' : 'pay'}` : 'None pays')
 
 /** Every amount of a partner over its last 12 months. */
 export const totalsOf = (statements: readonly Statement[]) =>

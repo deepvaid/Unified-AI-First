@@ -12,7 +12,7 @@ import PartnerMark from '@/components/partners/PartnerMark.vue'
 import AdminApplications from './AdminApplications.vue'
 import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { dueOf } from '@/partners/earnings'
+import { dueOf, monthsTo } from '@/partners/earnings'
 import type { PartnerCompany, PartnerType } from '@/partners/model'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS, refersCustomers, sellsApps, typesText } from '@/partners/model'
 import { commissionText, percent, termsOf } from '@/partners/rates'
@@ -73,7 +73,7 @@ const HEADERS = [
   { title: 'Stores paid, 12 months', key: 'sales', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Commission, 12 months', key: 'commission', align: 'end' as const, hideBelow: 'md' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const { chosen: tiers, kept, toolbar, clear } = useQuickFilter('Tier', rows, (row) => [row.company.tier], PARTNER_TIERS)
 const shown = computed(() => matchingRows(kept.value, [...HEADERS, ...['types', 'company.tier', 'line', 'says', 'place'].map((key) => ({ key }))], search.value))
@@ -105,7 +105,7 @@ function download() {
     { title: 'Our share, 12 months', value: (row) => row.money.share.toFixed(2) },
     { title: 'Commission, 12 months', value: (row) => row.money.commission.toFixed(2) },
     { title: 'Earned, 12 months', value: (row) => row.money.total.toFixed(2) },
-    { title: 'To pay out', value: (row) => row.due.toFixed(2) },
+    { title: `To pay out, up to ${monthsTo(network.now, 2)[0]!.label}`, value: (row) => row.due.toFixed(2) },
   ])
 }
 </script>
@@ -128,7 +128,7 @@ function download() {
           <div class="d-flex align-center gap-3">
             <!-- Not on a phone, where the names need its room. -->
             <PartnerMark :look="item.company.look" size="sm" class="d-none d-sm-flex justify-center" />
-            <div class="min-width-0">
+            <div class="min-width-0" :class="{ 'pp-breaks': !isVisible('customers') }">
               <div class="partner-name">
                 <RouterLink :to="pageOf(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
                 <MpStatusChip v-if="item.company.suspended" status="Suspended" type="partner" size="sm" />

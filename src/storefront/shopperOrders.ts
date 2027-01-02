@@ -10,6 +10,7 @@ import type { TaxLine } from '../b2b/tax.ts'
 import { amountRefunded } from '../commerce/orderRules.ts'
 import { add, money, parseDecimal, subtract, sum } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
+import { localDayOf } from '../utils/localDate.ts'
 import { describeVariant, optionKey, optionKind, optionValuesOf } from './variants.ts'
 import type { SellableVariant, VariantOption } from './variants.ts'
 
@@ -206,10 +207,11 @@ export function orderSums(order: ShopperOrderRecord): OrderSums {
 
 /**
  * The day an order was placed, the way the store writes dates: "Nov 20, 2026", or
- * "20 Nov 2026" for a store that writes amounts its own way ("585,90 kr").
+ * "20 Nov 2026" for a store that writes amounts its own way ("585,90 kr"). A full
+ * timestamp (when a business applied) reads as the day it was here.
  */
 export function placedOn(date: string, dayFirst = false): string {
-  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString(dayFirst ? 'en-GB' : 'en-US', {
+  return new Date(`${localDayOf(date)}T00:00:00Z`).toLocaleDateString(dayFirst ? 'en-GB' : 'en-US', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   })
 }

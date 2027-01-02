@@ -15,8 +15,6 @@ const props = defineProps<{
   /** What the link carries: "quillmark-labs". */
   code: string
   campaigns: (Campaign & { referrals: number })[]
-  /** What a customer who signs brings the partner, in a sentence. */
-  earns?: string
 }>()
 const emit = defineEmits<{
   /** `created` comes with a link that was deleted a moment ago. */
@@ -59,14 +57,16 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral'
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="mp-card-inset links">
+  <div class="links">
     <div class="links__main">
-      <h2 class="mp-section-title">Your referral link</h2>
-      <p class="links__muted">{{ ['Share it anywhere. Whoever fills in the form behind it counts as your referral.', earns].filter(Boolean).join(' ') }}</p>
+      <h3 class="links__title">Your referral link</h3>
+      <p class="links__muted">Share it anywhere. Whoever fills in the form behind it counts as your referral.</p>
       <div class="links__link">
         <span class="links__address">{{ bare }}</span>
-        <v-btn variant="text" size="small" class="text-none" :href="linkTo()" target="_blank" append-icon="external-link">Open</v-btn>
-        <v-btn variant="outlined" size="small" prepend-icon="copy" class="text-none" @click="copy(linkTo(), 'Link copied')">Copy</v-btn>
+        <span class="links__buttons">
+          <v-btn variant="text" size="small" class="text-none" :href="linkTo()" target="_blank" append-icon="external-link">Open</v-btn>
+          <v-btn color="primary" variant="flat" size="small" prepend-icon="copy" class="text-none" @click="copy(linkTo(), 'Link copied')">Copy</v-btn>
+        </span>
       </div>
     </div>
     <div class="links__campaigns">
@@ -75,7 +75,7 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral'
         <v-btn v-if="!naming" variant="text" color="primary" size="small" prepend-icon="plus" class="text-none" @click="start">New link</v-btn>
       </div>
       <form v-if="naming" class="links__new" @submit.prevent="add">
-        <v-text-field ref="field" v-model="name" density="compact" aria-label="Name of the campaign" placeholder="spring-webinar" :error-messages="problem" @keydown.esc="naming = false" />
+        <v-text-field ref="field" v-model="name" aria-label="Name of the campaign" placeholder="spring-webinar" :error-messages="problem" @keydown.esc="naming = false" />
         <v-btn type="submit" color="primary" variant="flat" size="small" class="text-none">Create</v-btn>
       </form>
       <ul v-if="campaigns.length" class="links__list">
@@ -93,27 +93,32 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral'
       </ul>
       <p v-else-if="!naming" class="links__muted">Give a webinar or a newsletter its own link, and see how many referrals it brings.</p>
     </div>
-  </v-card>
+  </div>
 </template>
 
 <style scoped lang="scss">
+/* Its two parts stand in the grid of the card they are in: the link beside what it brings, the campaigns under both. */
 .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mp-space-24) var(--mp-space-40);
-  font-size: var(--mp-fontSize-14);
+  display: contents;
+}
+
+.links__campaigns {
+  grid-column: 1 / -1;
+  padding-top: var(--mp-space-16);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .links__main,
 .links__campaigns {
   display: flex;
-  flex: 1 1 320px;
   flex-direction: column;
-  gap: var(--mp-space-8);
+  gap: var(--mp-space-4);
   min-width: 0;
+  font-size: var(--mp-fontSize-14);
 }
 
 .links__title {
+  margin: 0;
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-medium);
 }
@@ -143,13 +148,23 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral'
   overflow-wrap: anywhere;
 }
 
+.links__buttons {
+  display: flex;
+  flex: none;
+  gap: var(--mp-space-4);
+}
+
 .links__new {
   display: flex;
   align-items: flex-start;
   gap: var(--mp-space-8);
+  max-width: var(--mp-component-dialog-width-sm);
 }
 
 .links__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 0 var(--mp-space-48);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -161,24 +176,14 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral'
   gap: var(--mp-space-8);
 }
 
-.links__list li + li {
-  border-top: 1px solid var(--border-subtle);
-}
-
-/* What it brought goes under a name it does not fit beside. */
 .links__campaign {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--mp-space-8);
   min-width: 0;
   padding-block: var(--mp-space-4);
 }
 
 .links__name {
-  flex: 1 1 160px;
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 </style>

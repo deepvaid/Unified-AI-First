@@ -6343,3 +6343,25 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
   was lost when another tab changed something. Watch the values, as `watch([() => a, () => b], …)`.
 - [x] `PartnerFormDrawer` has `#footerStart`, and is the drawer of Approvals, Applied and Themes too: Escape and the X ask before a reason is lost.
 - [ ] Known: nothing proves that who applies owns the address; an email with a link would.
+
+## The partner portal after its first day live — 2027-01-02
+
+- [x] Three people who had not seen it tried it on the live site, and a second one repeated each finding: 36 held up, 35 are fixed here.
+- [x] A field with `auto-grow` did not grow, anywhere in the app: our `min-height` for outlined fields took the place of the one Vuetify
+  computes. `settings-form.scss` reads it now, with this ramp's own padding, so a field that holds no more than its rows is as tall as before.
+  Da Vinci's question box got a limit of eight rows with that.
+- [x] `MpDialog`: a field in a fullscreen dialog was stretched over the screen (the portal's search on a phone). It no longer grows, as in the drawer.
+- [x] `MpDialog` and `MpDrawerWrapper`: a double click on what opens one closed it again. For 400 ms a click beside it does nothing, and the
+  field that has the cursor keeps it (`useOneClickOpens`).
+- [x] A long word breaks in `MpPageHeader`, `MpDialog`, `MpDrawerWrapper`, `MpEmptyState`, `.mp-label-value` and the switchers; it ran under
+  the buttons or out of the card.
+- [x] One "Discard changes" is for everything on the screen: a page and a dialog over it that both held something asked in turns, without end
+  (`useDirtyLeaveGuard`).
+- [x] `PartnerLeaveQuestion`: Back or a link asks before something typed in a dialog, Become a partner or Get started is lost.
+- [x] A button that makes way for the next decision in the same place (Start testing, then Approve) no longer passes a double click on
+  (`useNewButton`): that approved an app without a test.
+- [x] `useTabInAddress`: a tab in the address on a page that also opens records in a drawer (Approvals, Themes). A link to a request that is not
+  here says so.
+- [x] What a partner does too late says so in the portal too, such as Go live on an app that was frozen meanwhile.
+- [x] The warning that a browser keeps nothing spoke of a demo store and its pictures on every page; `keepInBrowser` takes words of its own.
+- [ ] Known: on a slow connection the first page of the whole prototype is white until its first file has arrived.

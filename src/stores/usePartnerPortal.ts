@@ -8,13 +8,14 @@ import type { Approval } from '@/partners/approvals'
 import { openFor, tellFixed as toldFixed, termsTopic } from '@/partners/approvals'
 import type { AppListing, PartnerApp } from '@/partners/apps'
 import { accessLocked, appNameProblem, listingLocked, newApp, nextAppId, publishApp, submitApp, withdrawApp } from '@/partners/apps'
-import { earnedThisYear, nextPayout, statementsFor } from '@/partners/earnings'
+import { earnedThisYear, nextPayout, statementFor, statementsFor } from '@/partners/earnings'
 import { approvedByAgent } from '@/partners/maropost'
 import { NEW_ROUTES } from '@/partners/menu'
 import { slugOf, withReply } from '@/partners/model'
-import { agreementSigned } from '@/partners/office'
+import { agreementSigned, newTerms } from '@/partners/office'
 import type { AgencyProfile, ProfileFields } from '@/partners/profile'
 import { newProfile, saveProfile, submitProfile, withdrawProfile } from '@/partners/profile'
+import { termsOf } from '@/partners/rates'
 import type { ReferralForm } from '@/partners/referrals'
 import { activeCustomers, newReferral, nextReferralId } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
@@ -50,6 +51,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** What it earns now, by its tier or by terms of its own. */
   const terms = computed(() => network.termsIn(company.value.id)(today().slice(0, 7)))
   const ownTerms = computed(() => network.ownIn(company.value.id))
+  /** Terms of its own in its first agreement: nothing counts before it signs, and then these do. */
+  const firstOffer = computed(() => (agreementSigned(record.value.agreement) ? null : newTerms(record.value.agreement)?.terms ?? null))
   const customers = computed(() => activeCustomers(record.value))
   const statements = computed(() => statementsFor(record.value, now, network.termsIn(company.value.id)))
   const payout = computed(() => nextPayout(statements.value))
@@ -67,13 +70,20 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** How far the next tier is, for each kind of partner this one is; none at the top. */
   const tierPaths = computed(() => { const next = tierAbove(company.value.tier); return next ? pathsTo(next, company.value, record.value) : [] })
   const tierStanding = computed(() => standing(company.value, record.value))
+  /** What this month would bring more at the next tier, with the same customers and sales. */
+  const tierGain = computed(() => {
+    const tier = tierAbove(company.value.tier)
+    if (!tier) return 0
+    const month = statements.value[statements.value.length - 1]!
+    return statementFor(month.month, record.value, now, termsOf({ ...company.value, tier }, ownTerms.value)).total - month.total
+  })
   const inView = ({ to }: { to: PortalPlace }) => !todayOnly.value || !NEW_ROUTES.includes(to.name)
   const tasks = computed(() => partnerTasks(record.value).filter(inView))
   /** What has to be added before Maropost can pay. */
   const payoutHeld = computed(() => tasks.value.find((task) => task.id === 'payouts'))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
-  /** Today's portal cannot ask for other terms, so it does not speak of that. */
-  const activity = computed(() => [...network.activityAt(company.value.id), ...access.newsFor(company.value.id)].sort((a, b) => b.date.localeCompare(a.date)).filter((one) => inView(one) && !(todayOnly.value && one.id.startsWith('wish-'))))
+  /** Today's portal has no terms of a partner's own, so it does not speak of them. */
+  const activity = computed(() => [...network.activityAt(company.value.id), ...access.newsFor(company.value.id)].sort((a, b) => b.date.localeCompare(a.date)).filter((one) => inView(one) && !(todayOnly.value && /^(wish|offer)-/.test(one.id))))
   /** The bell: what somebody else did. */
   const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
   /** One of them was read, or all. */
@@ -93,6 +103,14 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
 
   const appById = (id: string) => apps.value.find((app) => app.id === id)
   const changeApp = (id: string, to: (app: PartnerApp) => PartnerApp) => change({ apps: apps.value.map((app) => (app.id === id ? to(app) : app)) })
+  /** A step an app may no longer take, because Maropost or a colleague did something while the question was open: false, and nothing has changed. */
+  function stepApp(id: string, to: (app: PartnerApp) => PartnerApp): boolean {
+    const app = appById(id)
+    const next = app && to(app)
+    if (!next || next === app) return false
+    changeApp(id, () => next)
+    return true
+  }
   /** What keeps a name from being used, for a new app or the one with this ID. */
   const nameProblem = (name: string, id?: string) => appNameProblem(
     name,
@@ -110,19 +128,24 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const saveListing = (id: string, listing: AppListing) =>
     changeApp(id, (app) => (listingLocked(app) ? app : { ...app, ...listing, access: accessLocked(app) ? app.access : listing.access }))
   /** Where Maropost lets it, the review agent approves an app that leaves nothing to a person. */
-  const sendApp = (id: string, word?: string) => changeApp(id, (app) => {
+  const sendApp = (id: string, word?: string) => stepApp(id, (app) => {
     const sent = submitApp(app, today(), word)
     return network.book.agentApproves ? approvedByAgent(sent, today()) : sent
   })
-  const takeBackApp = (id: string) => changeApp(id, (app) => withdrawApp(app, today()))
-  const goLive = (id: string) => changeApp(id, (app) => publishApp(app, today()))
+  const takeBackApp = (id: string) => stepApp(id, (app) => withdrawApp(app, today()))
+  const goLive = (id: string) => stepApp(id, (app) => publishApp(app, today()))
   const setRequestDone = (id: string, requestId: string, done: boolean) =>
     changeApp(id, (app) => ({ ...app, requests: app.requests.map((request) => (request.id === requestId ? { ...request, done } : request)) }))
   const replaceSandboxKey = (id: string) => changeApp(id, (app) => ({ ...app, keyVersion: app.keyVersion + 1 }))
   /** The partner fixed what its app was frozen for. */
-  const tellFixed = (id: string, note: string) => changeApp(id, (app) => toldFixed(app, note, today()))
+  const tellFixed = (id: string, note: string) => stepApp(id, (app) => toldFixed(app, note, today()))
   /** The partner fixed what it was suspended for. */
-  const sayFixed = (note: string) => change(tellPartnerFixed(record.value, note, today()))
+  function sayFixed(note: string): boolean {
+    const next = tellPartnerFixed(record.value, note, today())
+    if (next === record.value) return false
+    change(next)
+    return true
+  }
   const askForTerms = (text: string) => { if (text.trim()) change({ wish: { on: today(), text: text.trim() } }) }
   /** Maropost's no was read. */
   const closeAnswer = () => change({ wish: undefined })
@@ -193,7 +216,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, wish, askForTerms, takeWishBack, closeAnswer,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tierGain, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, firstOffer, wish, askForTerms, takeWishBack, closeAnswer,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, tellFixed, replaceSandboxKey, replyOnApp,

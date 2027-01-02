@@ -1,0 +1,121 @@
+// The page of an app and of an agency: its pictures, then its words beside one card. Each component's scoped style block
+// uses this file; it is not a global stylesheet and is not in app-styles.ts.
+
+.listing {
+  display: grid;
+  gap: var(--mp-space-40);
+  font-size: var(--mp-fontSize-14);
+  container-type: inline-size;
+}
+
+.listing__body {
+  display: grid;
+  grid-template: 'about side' auto 'more side' 1fr / minmax(0, 1fr) var(--mp-layout-detailSidebarWidth);
+  gap: var(--mp-space-40) var(--mp-space-64);
+}
+
+.listing__about {
+  display: grid;
+  grid-area: about;
+  align-content: start;
+  gap: var(--mp-space-40);
+  min-width: 0;
+}
+
+.listing__more {
+  display: grid;
+  grid-area: more;
+  align-content: start;
+  gap: var(--mp-space-40);
+  min-width: 0;
+}
+
+.listing__side {
+  grid-area: side;
+}
+
+/* The page's one card. A preview stands in a card already, so there its words go without. */
+.listing__card {
+  padding: var(--mp-component-card-padding);
+  border: 1px solid var(--border-default);
+  border-radius: var(--mp-component-card-radius);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+}
+
+/* It stays in view while the reviews are read, where the window is tall enough to show its foot. */
+@media (min-height: 640px) {
+  .listing__card {
+    position: sticky;
+    top: var(--mp-space-80);
+  }
+}
+
+.listing__title {
+  margin: 0 0 var(--mp-space-12);
+  font-size: var(--mp-fontSize-20);
+  font-weight: var(--mp-fontWeight-semibold);
+  letter-spacing: var(--mp-letterSpacing-snug);
+}
+
+.listing__text {
+  max-width: 62ch;
+  margin: 0;
+  font-size: var(--mp-fontSize-16);
+  line-height: 1.6;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+/* What it does, a line each. */
+.listing__can {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-10) var(--mp-space-40);
+  margin: var(--mp-space-20) 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--mp-space-8);
+  }
+}
+
+.listing__muted,
+.listing__facts dt {
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
+}
+
+.listing__facts {
+  display: grid;
+  gap: var(--mp-space-14);
+  margin: 0;
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Easy to hit with a thumb. */
+  a {
+    padding-block: var(--mp-space-12);
+  }
+}
+
+/* One column: the card comes after what it is, before the reviews. */
+@container (max-width: 800px) {
+  .listing__body {
+    grid-template: 'about' 'side' 'more' / minmax(0, 1fr);
+    gap: var(--mp-space-32);
+  }
+
+  .listing__card {
+    position: static;
+  }
+
+  .listing__can {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+}

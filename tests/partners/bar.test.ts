@@ -126,7 +126,7 @@ test('the bell tells what somebody else did, all of it and nothing else', () => 
   ])
   assert.deepEqual(news('dovetide').map((one) => one.text), ['Version 1 of the partner agreement waits for your signature'], 'not that its founder joined')
   const said = news('quillmark').map((one) => one.text)
-  for (const text of ['Fitline Sizes needs changes', 'Packline Labels is approved', 'Fernbank needs changes', 'Account Saltmarsh Surf could not be created', 'Fable & Fern Toys came through your autumn-webinar link', 'Harbour Lane Books gave your agency 5 stars', 'Agency profile: in the partner directory']) assert.equal(said.includes(text), true, text)
+  for (const text of ['Fitline Sizes needs changes', 'Packline Labels is approved', 'Fernbank needs changes', 'Account Saltmarsh Surf could not be created', 'Fable & Fern Toys came through your autumn-webinar link', 'Harbour Lane Books gave your agency 5 stars', 'Agency profile: in the agency directory']) assert.equal(said.includes(text), true, text)
   assert.equal(said.some((text) => /was added|was sent for review|You referred|You took|was created|was offered|was invited|store$/.test(text)), false, 'not what the partner did itself')
   assert.equal(activityOf(record('quillmark')).some((one) => /was sent for review/.test(one.text)), true, 'Home tells that too')
 })
@@ -144,7 +144,7 @@ test('the last week is new until it is read, and what is older than 60 days is g
 test('an agency hears what Maropost does with its profile', () => {
   const sent = record('fennimoor')
   const approved = approveProfile({ ...sent.profile!, status: 'Pending approval' }, DAY)
-  assert.equal(news('fennimoor', [], { ...sent, profile: approved })[0]!.text, 'Agency profile: in the partner directory')
+  assert.equal(news('fennimoor', [], { ...sent, profile: approved })[0]!.text, 'Agency profile: in the agency directory')
   assert.equal(news('fennimoor', [], { ...sent, profile: setHidden(approved, true, DAY) })[0]!.text, 'Agency profile: taken out of the directory')
 })
 

@@ -7,7 +7,7 @@ import { frozenMeans } from './approvals.ts'
 import type { PartnerApp } from './apps.ts'
 import { agentChecks, installsText, listingGaps, storesText, storesWith } from './apps.ts'
 import type { Statement } from './earnings.ts'
-import { commissionOf, dueOf, earnedThisYear, nextPayout, sumOf } from './earnings.ts'
+import { commissionOf, dueOf, earnedThisYear, nextPayout, payoutMonths, sumOf } from './earnings.ts'
 import type { OwnTerms } from './rates.ts'
 import { ratesNote, termsOf } from './rates.ts'
 import { checkState } from './maropost.ts'
@@ -15,13 +15,14 @@ import type { PartnerCompany } from './model.ts'
 import { PARTNER_TIERS, isAgency, refersCustomers, sellsApps } from './model.ts'
 import { TIERS_NOTE, TIER_RULE, benefitsAt, changesAt, ownBenefits, standing, tierAbove } from './tiers.ts'
 import { orderNote } from './directory.ts'
-import { agreementSigned, agreementToSign, payoutGaps } from './office.ts'
-import { profileGaps, profileState } from './profile.ts'
+import { agreementToSign, payoutGaps } from './office.ts'
+import { inDirectory, profileGaps, profileState } from './profile.ts'
 import type { Referral } from './referrals.ts'
 import { STAGE_MEANING, activeCustomers, stageDate } from './referrals.ts'
 import type { CompanyRecord } from './seedKit.ts'
-import { LINK_WHILE_SUSPENDED, shownStatus } from './suspension.ts'
+import { LINK_WHILE_SUSPENDED, shownStatus, yourApps } from './suspension.ts'
 import type { PartnerTask } from './tasks.ts'
+import { termsOffered } from './terms.ts'
 import type { PartnerTheme } from './themes.ts'
 import { canSendVersion, newest } from './themes.ts'
 import { localDateKey } from '../utils/localDate.ts'
@@ -113,6 +114,17 @@ const aboutReferral = (referral: Referral, { company, own, now, day, money }: He
   }
 }
 
+/** While it is suspended: why, what has to change, and what its apps do meanwhile. */
+function aboutSuspension({ company, record, day }: HelpContext): HelpAnswer {
+  const { on, why, fix, told } = record.suspended!
+  const apps = yourApps(record)
+  return { text: `Maropost suspended ${company.name} on ${day(on)}. ${why}\nWhat has to change: ${fix}\n${apps && `Your apps: ${apps}\n`}${told ? 'Maropost is checking your fix.' : 'Fix it, then tell Maropost on Home.'}`, links: [place('Open Home', 'PartnerHome')], person: true }
+}
+/** First in an answer about something that cannot be done while it is suspended. */
+const notNow = ({ suspended }: CompanyRecord, what: string): string => (suspended ? `You can ${what} again once you are active.\n` : '')
+/** An app of its own does not work, or is to come back: the word "app" with one of these. Not one that is sent back to Maropost. */
+const APP_AWAY = /^(?=.*\bapps?\b)(?!.*\b(send|sent|take|taking)\b)(?=.*(\b(back|offline|stopped|disappeared|gone)\b|\b(missing|taken) (from|out)\b|(\bnot|n.?t|\bstop\w*)( (my|our) apps?)? (work|live|in\b|there|show)))/
+
 interface Topic {
   words: RegExp
   /** Which partners it is for; every partner when absent. */
@@ -135,19 +147,14 @@ const TOPICS: Topic[] = [
       links: [place('See every benefit', 'PartnerTier')], person: true,
     }),
   },
+  // "How many customers are active?" is about something else, and so is a link that is.
+  { words: /\b(suspen\w+|blocked|why can.?t i (send|submit|refer))\b|^(?!.*\b(customers?|clients?|links?|keys?)\b).*\bactive\b/, shown: (_company, { suspended }) => !!suspended, answer: aboutSuspension },
   {
-    words: /\b(suspen\w+|blocked|active again|why can.?t i (send|submit|refer))\b/, shown: (_company, { suspended }) => !!suspended,
-    answer: ({ company, record, day }) => {
-      const { on, why, fix, told } = record.suspended!
-      return { text: `Maropost suspended ${company.name} on ${day(on)}. ${why}\nWhat has to change: ${fix}\n${told ? 'Maropost is checking your fix.' : 'Fix it, then tell Maropost on Home.'}`, links: [place('Open Home', 'PartnerHome')], person: true }
-    },
-  },
-  {
-    words: /\b(frozen|froze|freeze|unfreeze|stopped)\b|\bback in the app store\b/, shown: (_company, { apps }) => apps.some((app) => app.frozen),
+    words: /\b(frozen|froze|freeze|unfreeze)\b/, shown: (_company, { apps }) => apps.some((app) => app.frozen),
     answer: (context) => aboutApp(context.record.apps.find((app) => app.frozen)!, context),
   },
   {
-    words: /\b(how many|active|number of)\b.*\bcustomers?\b/, shown: refersCustomers,
+    words: /\b(how many|active|number of)\b.*\b(customers?|clients?)\b|\b(customers?|clients?)\b.*\bactive\b/, shown: refersCustomers,
     answer: ({ company, record }) => {
       const customers = activeCustomers(record)
       return { text: `${customers} active ${customers === 1 ? 'customer' : 'customers'}${record.earlier ? `, ${record.earlier.customers} of them from before this portal` : ''}. ${standing(company, record)}`, links: [place('Open Referrals', 'PartnerReferrals'), place('Open Your tier', 'PartnerTier')] }
@@ -183,8 +190,7 @@ const TOPICS: Topic[] = [
       const missing = payoutGaps(record.details)
       const next = nextPayout(statements)
       const links = [missing.length ? place('Complete your details', 'PartnerSettings') : place('Open Earnings', 'PartnerEarnings')]
-      // Months that waited go out on one day.
-      const months = statements.filter((one) => one.total > 0 && one.paidOn === next?.paidOn)
+      const months = payoutMonths(statements)
       const when = next ? `Your next payout is ${money(sumOf(months, 'total'))} on ${day(next.paidOn)}, for ${months.length > 1 ? `${months.length} months` : next.month.label}. It takes about three days to reach your bank.` : 'There is nothing to pay out yet. A month is paid out on the 15th of the next one.'
       return { text: missing.length ? `${when}\nMaropost cannot pay you yet. Still missing: ${missing.join(', ')}.` : when, links }
     },
@@ -207,13 +213,16 @@ const TOPICS: Topic[] = [
   },
   {
     words: /\b(agreement|contract|sign|terms)\b/,
-    answer: ({ company, record, own, day }) => {
+    answer: ({ company, record, own, day, now }) => {
       const waiting = agreementToSign(record.agreement)
       const last = record.agreement.find((one) => one.signedOn)
       const text = waiting
-        ? `Version ${waiting.version} of the partner agreement waits for your signature.${agreementSigned(record.agreement) ? '' : ' Until you sign, nothing can be sent to Maropost.'}`
+        ? `Version ${waiting.version} of the partner agreement waits for your signature.${last ? '' : ' Until you sign, nothing can be sent to Maropost.'}`
         : `Your agreement is signed: version ${last?.version}, by ${last?.signedBy} on ${day(last?.signedOn ?? '')}.`
-      return { text: own ? `${text}\n${ratesNote(company, own)}` : text, links: [place('Open the agreement', 'PartnerSettings', { query: { tab: 'agreement' } })] }
+      // New terms beside what counts now; without any, what counts now.
+      const offer = waiting?.terms === undefined ? null : termsOffered(company, waiting.terms, own ?? null, localDateKey(now), !last)
+      const terms = offer ? `${list(offer.rows.map((row) => `${row.label}: ${row.text}${row.note ? `. ${row.note}` : ''}`))}\n${offer.counts}` : ratesNote(company, own)
+      return { text: `${text}\n${terms}`, links: [place('Open the agreement', 'PartnerSettings', { query: { tab: 'agreement' } })] }
     },
   },
   {
@@ -221,7 +230,7 @@ const TOPICS: Topic[] = [
     answer: ({ record }) => {
       const moving = record.accounts.filter((account) => account.transfer.to && account.transfer.status !== 'Completed')
       return {
-        text: `A sandbox account is a full Maropost account to build in. When a store is finished, hand it over: the merchant gets an email, signs up, chooses a plan and pays, and then it is theirs.${moving.length ? `\n${list(moving.map((account) => `${account.name}: ${account.transfer.status.toLowerCase()}. ${TRANSFER_MEANING[account.transfer.status]}`))}` : ''}`,
+        text: `${notNow(record, 'create accounts and hand them over')}A sandbox account is a full Maropost account to build in. When a store is finished, hand it over: the merchant gets an email, signs up, chooses a plan and pays, and then it is theirs.${moving.length ? `\n${list(moving.map((account) => `${account.name}: ${account.transfer.status.toLowerCase()}. ${TRANSFER_MEANING[account.transfer.status]}`))}` : ''}`,
         links: [place('Open Sandbox accounts', 'PartnerAccounts')],
       }
     },
@@ -248,18 +257,24 @@ const TOPICS: Topic[] = [
     words: /\b(directory|profile|agency page|listed)\b/, shown: isAgency,
     answer: ({ record, day }) => {
       const { profile, suspended } = record
-      if (!profile) return { text: 'Agencies have a profile in the partner directory.', links: [] }
+      if (!profile) return { text: 'Agencies have a profile in the agency directory.', links: [] }
       const gaps = profileGaps(profile.fields)
-      return { text: `${profileState(profile, day, !!suspended).line}.${gaps.length ? `\nStill to fill in:\n${list(gaps.map((gap) => gap.label))}` : ''}${profile.note ? `\nMaropost asked: ${profile.note}` : ''}`, links: [place('Open your agency profile', 'PartnerProfile')] }
+      const unseen = suspended && inDirectory(profile) ? 'Merchants do not see you in the directory until you are active again. ' : ''
+      return { text: `${unseen}${profileState(profile, day, !!suspended).line}.${gaps.length ? `\nStill to fill in:\n${list(gaps.map((gap) => gap.label))}` : ''}${profile.note ? `\nMaropost asked: ${profile.note}` : ''}`, links: [place('Open your agency profile', 'PartnerProfile')] }
     },
   },
   {
     words: /\bthemes?\b/, shown: sellsApps,
-    answer: ({ record }) => ({ text: `Send a theme as a ZIP file of up to 100 MB. A person tries it in a sandbox store, and you choose when an approved one goes into the theme store.${record.themes.length ? `\n${list(record.themes.map((theme) => `${theme.name} ${newest(theme).version}: ${shownStatus(theme.status, !!record.suspended).toLowerCase()}`))}` : ''}`, links: [place('Open Themes', 'PartnerThemes')] }),
+    answer: ({ record }) => ({ text: `${notNow(record, 'send a theme')}Send a theme as a ZIP file of up to 100 MB. A person tries it in a sandbox store, and you choose when an approved one goes into the theme store.${record.themes.length ? `\n${list(record.themes.map((theme) => `${theme.name} ${newest(theme).version}: ${shownStatus(theme.status, !!record.suspended).toLowerCase()}`))}` : ''}`, links: [place('Open Themes', 'PartnerThemes')] }),
   },
   {
     words: /\b(docs?|documentation|api|develop|developers?)\b/,
     answer: () => ({ text: 'The guides for every Maropost product are under Developer docs.', links: [place('Open Developer docs', 'PartnerDocs')] }),
+  },
+  // After what is narrower: a payout, a link, a key or a theme that does not work has an answer of its own.
+  {
+    words: APP_AWAY, shown: (_company, { apps, suspended }) => !!suspended || apps.some((app) => app.frozen),
+    answer: (context) => { const frozen = context.record.apps.find((app) => app.frozen); return frozen ? aboutApp(frozen, context) : aboutSuspension(context) },
   },
   {
     words: /\b(how many|which)\b.*\bstores?\b|\binstall(s|ed)?\b|\bstores? (use|have|using)\b/, shown: sellsApps,
@@ -273,7 +288,7 @@ const TOPICS: Topic[] = [
   {
     words: /\b(apps?|review|reviewed|approve|approved|approval|submit|long)\b/, shown: sellsApps,
     answer: ({ record }) => ({
-      text: `An app is checked by the review agent the moment you send it. A person tests what is left: changes to store data and personal data. Then you put it live yourself.${record.apps.length ? `\nYour apps:\n${list(record.apps.map((app) => `${app.name}: ${shownStatus(app.status, !!record.suspended).toLowerCase()}`))}` : ''}`,
+      text: `${notNow(record, 'send an app')}An app is checked by the review agent the moment you send it. A person tests what is left: changes to store data and personal data. Then you put it live yourself.${record.apps.length ? `\nYour apps:\n${list(record.apps.map((app) => `${app.name}: ${shownStatus(app.status, !!record.suspended).toLowerCase()}`))}` : ''}`,
       links: [place('Open My apps', 'PartnerApps')],
     }),
   },

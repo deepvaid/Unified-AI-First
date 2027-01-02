@@ -11,6 +11,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { ContentEntry } from '../stores/useStoreContent.ts'
 import type { SalesChannel } from '../stores/useSalesChannels.ts'
 import { brandInk, contrastRatio } from '../utils/brandContrast.ts'
+import { localDayOf } from '../utils/localDate.ts'
 import { checkoutProfile } from '../storefront/checkoutProfile.ts'
 import { toHandle } from '../storefront/handles.ts'
 import { createBlock, createSection } from '../storefront/themeSections.ts'
@@ -226,7 +227,7 @@ function chromeOf(made: MadeStore): StorefrontChrome {
     },
     newsletterColumn: true,
     bottomLinks: [links.terms, links.privacy],
-    copyright: `© ${made.madeAt.slice(0, 4)} ${name}`,
+    copyright: `© ${localDayOf(made.madeAt).slice(0, 4)} ${name}`,
   }
 }
 
@@ -378,13 +379,13 @@ function tradeOf(made: MadeStore, ctx: InstallContext): StoreSnapshot['trade'] {
   const settings: TradeSettings = {
     ...copySettings(DEFAULT_TRADE_SETTINGS), enabled: true, access: setup.approvedOnly ? 'approved' : 'everyone', minOrder: setup.minOrder,
     // What the store does, and no more: the merchant can write their own under Business accounts.
-    terms: { version: made.madeAt.slice(0, 7), text: `Business accounts are for businesses that buy from ${name}. ${name} approves each account. Business prices apply to orders placed while signed in to an approved account.` },
+    terms: { version: localDayOf(made.madeAt).slice(0, 7), text: `Business accounts are for businesses that buy from ${name}. ${name} approves each account. Business prices apply to orders placed while signed in to an approved account.` },
   }
   return {
     settings,
     priceLists: setup.discount ? [{
       id: ctx.ids.product(1), title: 'Business prices', description: `What approved businesses pay: ${setup.discount}% less than the store price.`, salesChannel: ctx.channelName, channelId: ctx.channelId,
-      audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: WHOLESALE_GROUP, startDate: made.madeAt.slice(0, 10), startTime: '00:00', endDate: '', endTime: '',
+      audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: WHOLESALE_GROUP, startDate: localDayOf(made.madeAt), startTime: '00:00', endDate: '', endTime: '',
       adjustment: 'Decrease', percentage: setup.discount, productCount: made.catalog.filter((item) => item.price !== null).length, status: 'Active',
     }] : [],
   }

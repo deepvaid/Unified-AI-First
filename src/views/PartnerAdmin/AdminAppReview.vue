@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import TakeAwayDialog from './TakeAwayDialog.vue'
+import { useNewButton } from './useNewButton'
 import MpAlert from '@/components/MpAlert.vue'
 import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpDialog from '@/components/MpDialog.vue'
@@ -16,12 +17,14 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerAppListing from '@/components/partners/PartnerAppListing.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import PartnerSayDialog from '@/components/partners/PartnerSayDialog.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE, appTopic, approveBy, canFreeze, forStores } from '@/partners/approvals'
-import { agentChecks, appSlug, storesOn, storesText, storesWith } from '@/partners/apps'
+import { agentChecks, appSlug, payingAt, payingText, storesText, storesWith } from '@/partners/apps'
 import { canApprove, checkState, reviewStart, suggestedRequests } from '@/partners/maropost'
 import { typesText } from '@/partners/model'
 import { percent } from '@/partners/rates'
@@ -46,6 +49,7 @@ const made = computed(() => {
   return one && one.app.status !== 'Draft' ? one : undefined
 })
 const app = computed(() => made.value?.app)
+if (!app.value) setPageTitle('App not found')
 const company = computed(() => made.value?.company)
 const partnerRoute = computed(() => ({ name: 'PartnerAdminPartner', params: { companyId: company.value?.id } }))
 
@@ -63,15 +67,18 @@ const openToChanges = computed(() => app.value?.status === 'Submitted' || testin
 /** After a decision made here: on to the next that waits. */
 const decided = ref(false)
 const next = computed(() => admin.nextAfter('apps', app.value?.id ?? ''))
+const { fresh, press } = useNewButton()
 function begin() {
   if (!app.value) return
   admin.beginTesting(app.value.id)
+  press()
   toast.success(`You are testing ${app.value.name}.`)
 }
 function approve() {
   if (!app.value) return
   admin.approve(app.value.id)
   decided.value = true
+  press()
   toast.success(`${app.value.name} is approved. ${company.value?.name} chooses when it goes live.`)
 }
 
@@ -115,13 +122,12 @@ const sales = computed(() => {
   if (!one || !last || !company.value || !one.events.some((event) => event.status === 'Live')) return null
   const [now, year] = [salesOf(one.id, [last]), salesOf(one.id, statements.value)]
   const stores = storesWith(one)
-  const paying = one.plans.reduce((total, plan) => total + (plan.price ? storesOn(one, plan.id) : 0), 0)
   const share = percent(network.termsIn(company.value.id)(last.month.key).share)
   return {
     value: formatCurrency(now.sales),
     caption: one.held ? `stopped for ${storesText(stores)}`
       : !stores ? 'no store has it yet'
-        : paying ? `paid by ${storesText(paying)} in ${last.month.label}` : `from ${storesText(stores)}, ${stores === 1 ? '' : 'all '}on the free plan`,
+        : payingAt(one) ? `paid by ${payingText(one)} in ${last.month.label}` : `from ${storesText(stores)}, ${stores === 1 ? '' : 'all '}on the free plan`,
     chart: year.sales ? statements.value.map((month) => ({ label: month.month.label, axis: month.month.short, value: salesOf(one.id, [month]).sales })) : [],
     note: network.ownIn(company.value.id)?.share === undefined ? `Our share is ${share} at ${company.value.tier}: a proposal, not decided yet.` : `Our share is ${share}, by the partner’s own terms.`,
     stats: year.sales ? [
@@ -164,14 +170,14 @@ function ask() {
       <template #actions>
         <v-btn v-if="openToChanges" variant="outlined" class="text-none" @click="asking = true">Ask for changes</v-btn>
         <v-btn v-if="app.status === 'Submitted'" color="primary" variant="flat" class="text-none" @click="begin">Start testing</v-btn>
-        <v-btn v-if="testing" color="primary" variant="flat" prepend-icon="check" class="text-none" :disabled="!canApprove(app)" @click="approve">Approve</v-btn>
+        <v-btn v-if="testing" color="primary" variant="flat" prepend-icon="check" class="text-none" :disabled="fresh || !canApprove(app)" @click="approve">Approve</v-btn>
         <v-btn v-if="app.status === 'Live' && !company.suspended" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }">See it in the app store</v-btn>
         <template v-if="app.frozen && !request">
           <v-btn v-if="app.frozen.told" variant="outlined" class="text-none" @click="sendingBack = true">Ask for changes</v-btn>
           <v-btn :color="app.frozen.told ? 'primary' : undefined" :variant="app.frozen.told ? 'flat' : 'outlined'" class="text-none" @click="unfreezing = true">Ask to unfreeze</v-btn>
         </template>
-        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminApp', params: { appId: next.id } }">Next: {{ next.name }}</v-btn>
-        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminApps' }">Back to apps</v-btn>
+        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :disabled="fresh" :to="{ name: 'PartnerAdminApp', params: { appId: next.id } }">Next: {{ next.name }}</v-btn>
+        <v-btn v-else-if="decided" variant="outlined" class="text-none" :disabled="fresh" :to="{ name: 'PartnerAdminApps' }">Back to apps</v-btn>
         <MpRowActionsMenu v-if="canFreeze(app) && !request" ariaLabel="App actions" :itemLabel="app.name">
           <MpMenuItem title="Ask to freeze" icon="snowflake" @click="freezing = true" />
         </MpRowActionsMenu>
@@ -275,7 +281,7 @@ function ask() {
           <h2 class="mp-section-title mb-3">Made by</h2>
           <div class="d-flex align-center gap-3">
             <PartnerMark :look="company.look" size="sm" />
-            <div class="text-body-2">
+            <div class="text-body-2 min-width-0 pp-breaks">
               <RouterLink :to="partnerRoute" class="mp-link">{{ company.name }}</RouterLink>
               <div class="text-caption text-medium-emphasis">{{ typesText(company) }} since {{ company.since }}. Tier: {{ company.tier }}</div>
             </div>
@@ -307,6 +313,7 @@ function ask() {
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!texts.length" @click="ask">Send {{ texts.length > 1 ? `${texts.length} changes` : 'it' }} to the partner</v-btn>
       </template>
     </MpDialog>
+    <PartnerLeaveQuestion :typed="asking && !!texts.length" />
   </div>
 </template>
 

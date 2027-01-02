@@ -54,7 +54,7 @@ test('beside the tiers, its own terms take the place of the rows they replace', 
 test('the line of a suspended agency’s profile does not speak of a directory it is not in', () => {
   const profile = seedRecord('quillmark', new Date(2027, 0, 2, 10)).profile!
   const line = (more: Partial<typeof profile>, suspended: boolean) => profileState({ ...profile, ...more }, (day) => day, suspended).line
-  assert.match(line({ status: 'Published' }, false), /^In the partner directory\. Last approved /)
+  assert.match(line({ status: 'Published' }, false), /^In the agency directory\. Last approved /)
   assert.match(line({ status: 'Published' }, true), /^Last approved /)
   assert.match(line({ status: 'Pending approval' }, false), /^Maropost is reading it\. The directory still shows /)
   assert.equal(line({ status: 'Pending approval' }, true), 'Maropost is reading it')

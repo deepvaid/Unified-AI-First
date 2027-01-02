@@ -8,7 +8,7 @@ import type { Approval } from '@/partners/approvals'
 import { forStores, topicOf } from '@/partners/approvals'
 import { liveSince } from '@/partners/appStore'
 import type { PartnerApp } from '@/partners/apps'
-import { dueOf, nextPayoutDay } from '@/partners/earnings'
+import { dueFor, dueOf, nextPayoutDay } from '@/partners/earnings'
 import type { PartnerCompany } from '@/partners/model'
 import { sellsApps } from '@/partners/model'
 import { payoutGaps } from '@/partners/office'
@@ -45,11 +45,12 @@ const aboutApp = computed((): Fact[] => {
 })
 
 /** What it is owed for months that are over. */
-const due = computed(() => dueOf(admin.accounts.find((one) => one.company.id === props.one.companyId)?.statements ?? []))
+const statements = computed(() => admin.accounts.find((one) => one.company.id === props.one.companyId)?.statements ?? [])
+const due = computed(() => dueOf(statements.value))
 const payouts = computed((): Fact[] => {
   const { what, urgent, answer } = props.one
   if (!due.value || !record.value) return []
-  const money = formatCurrency(due.value)
+  const money = `${formatCurrency(due.value)} ${dueFor(statements.value)}`
   const missing = payoutGaps(record.value.details).join(', ')
   if (what === 'suspend') return !answer || holds.value ? [{ label: 'Payouts', text: `${money} ${!answer && !urgent ? 'will wait' : 'waits'} until it is active again${missing && `, and for its ${missing}`}.` }] : []
   return answer ? [] : [{ label: 'Payouts', text: missing ? `${money} waits for its ${missing}.` : `${money} will go out on the next payout day, ${calendarDay(nextPayoutDay(network.today()))}.` }]

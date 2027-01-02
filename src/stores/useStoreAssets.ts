@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { localDateKey } from '@/utils/localDate'
 
 // Storefront assets (store editor ▸ Assets).
 // Legacy parity notes (sandbox crawl 2026-07-10, docs/uat-parity/parity-tracker.md A06b):
@@ -61,7 +62,7 @@ export const useStoreAssetsStore = defineStore('storeAssets', () => {
 
   /** Mock upload — registers picked filenames with a stamped upload date. */
   function addAssets(channelId: string, names: string[]): void {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateKey(new Date())
     for (const name of names) {
       assetIdCounter += 1
       assets.value.unshift({

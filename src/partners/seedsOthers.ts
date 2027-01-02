@@ -58,7 +58,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
           summary: 'Points and rewards that bring shoppers back',
           description: 'Punchcard gives every shopper a card. Orders add points, points become money off, and the shopper sees how close the next reward is in the cart. You choose what earns points and what they are worth.',
           features: ['Points for orders, birthdays and reviews', 'Rewards shown in the cart', 'Levels for your best customers', 'A report of what points cost and bring in'],
-          pictures: ['art:card', 'art:settings', 'art:chart'],
+          pictures: ['art:card', 'art:settings'],
           plans: [
             { id: 'standard', name: 'Standard', price: 24, includes: 'Up to 1,000 members' },
             { id: 'plus', name: 'Plus', price: 59, includes: 'Any number of members, customer levels' },
@@ -150,7 +150,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
           summary: 'One well-chosen offer in the cart',
           description: 'Cartwheel shows a shopper one more thing that goes with what is in the cart, at a price you set. It learns which offers are taken and stops showing the ones nobody wants.',
           features: ['One offer at a time', 'Rules by product or collection', 'Stops offers that do not work'],
-          pictures: ['art:settings'],
+          pictures: ['art:settings', 'art:list'],
           plans: [{ id: 'standard', name: 'Standard', price: 19, includes: 'Any number of offers' }],
           access: { ...NO_ACCESS, products: 'view', storefront: 'edit' },
           events: events([20, 'Draft', 'App added'], [2, 'Submitted', 'Sent for review']),
@@ -202,7 +202,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English'],
         projectsFrom: 3000,
         work: [
-          { store: 'Beacon Hill Stationers', what: 'A till that talks to the online store', picture: 'art:list', hue: 'sky' },
+          { store: 'Beacon Hill Stationers', what: 'A till that talks to the online store', picture: '/partners/stores/beacon-hill-stationers.jpg', hue: 'sky' },
         ],
       }), 160, [
         review('Beacon Hill Stationers', 5, 61, 'They connected our till in a week. Two others had told us it could not be done.'),
@@ -298,7 +298,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
           summary: 'One question after checkout, answered in a tap',
           description: 'Till Talk asks one question on the thank-you page, such as where a shopper heard of you, and puts the answers beside your orders. No names, no emails: only the answer and what was bought.',
           features: ['One question, one tap', 'Answers beside your orders', 'No personal data'],
-          pictures: ['art:chart'],
+          pictures: ['art:chat', 'art:chart'],
           plans: [{ id: 'free', name: 'Free', price: 0, includes: 'One question at a time' }],
           access: { ...NO_ACCESS, orders: 'view' },
           events: events([9, 'Draft', 'App added'], [1, 'Submitted', 'Sent for review']),
@@ -327,9 +327,9 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English', 'Spanish'],
         projectsFrom: 15000,
         work: [
-          { store: 'Ashgrove Interiors', what: '38,000 products moved, and every old link still works', picture: 'art:rooms', hue: 'amber' },
-          { store: 'Bristlecone Bikes', what: 'A new store with a page to book the workshop', picture: 'art:storefront', hue: 'red' },
-          { store: 'Lumos Home', what: 'A redesign that paid for itself by spring', picture: 'art:rooms', hue: 'slate' },
+          { store: 'Ashgrove Interiors', what: '38,000 products moved, and every old link still works', picture: '/partners/stores/ashgrove-interiors.jpg', hue: 'amber' },
+          { store: 'Bristlecone Bikes', what: 'A new store with a page to book the workshop', picture: '/partners/stores/bristlecone-bikes.jpg', hue: 'red' },
+          { store: 'Lumos Home', what: 'A redesign that paid for itself by spring', picture: '/partners/stores/lumos-home.jpg', hue: 'slate' },
         ],
       }), 412, [
         review('Ashgrove Interiors', 5, 34, '38,000 products and not one broken link. Worth every penny.'),
@@ -356,8 +356,8 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English', 'Swedish'],
         projectsFrom: 8000,
         work: [
-          { store: 'Hallonvik Candy', what: 'A store only shops can buy from', picture: 'art:storefront', hue: 'red' },
-          { store: 'Birkdal Ceramics', what: 'One store for shops, one for shoppers', picture: 'art:rooms', hue: 'sky' },
+          { store: 'Hallonvik Candy', what: 'A store only shops can buy from', picture: '/partners/stores/hallonvik-candy.jpg', hue: 'red' },
+          { store: 'Birkdal Ceramics', what: 'One store for shops, one for shoppers', picture: '/partners/stores/birkdal-ceramics.jpg', hue: 'sky' },
         ],
       }), 305, [
         review('Hallonvik Candy', 5, 38, 'Our shops order by the case now, at eleven at night if they like.'),
@@ -383,8 +383,8 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English', 'French'],
         projectsFrom: 3500,
         work: [
-          { store: 'Savons Mirevoix', what: 'Refills that arrive before the bottle is empty', picture: 'art:storefront', hue: 'green' },
-          { store: 'Biscuits Armelou', what: 'Gift boxes with a note in each', picture: 'art:note', hue: 'amber' },
+          { store: 'Savons Mirevoix', what: 'Refills that arrive before the bottle is empty', picture: '/partners/stores/savons-mirevoix.jpg', hue: 'green' },
+          { store: 'Biscuits Armelou', what: 'Gift boxes with a note in each', picture: '/partners/stores/biscuits-armelou.jpg', hue: 'amber' },
         ],
       }), 268, [
         review('Savons Mirevoix', 5, 29, 'One in three customers now buys refills. That was their idea, not ours.'),
@@ -412,9 +412,9 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English', 'German'],
         projectsFrom: 6000,
         work: [
-          { store: 'Fenwick & Moor', what: 'A store that feels like walking into the shop', picture: 'art:lookbook', hue: 'slate' },
-          { store: 'Kiln Lane Pottery', what: 'Big pictures of small pots', picture: 'art:storefront', hue: 'orange' },
-          { store: 'Northfold', what: 'A lookbook for each season', picture: 'art:lookbook', hue: 'green' },
+          { store: 'Fenwick & Moor', what: 'A store that feels like walking into the shop', picture: '/partners/stores/fenwick-moor.jpg', hue: 'slate' },
+          { store: 'Kiln Lane Pottery', what: 'Big pictures of small pots', picture: '/partners/stores/kiln-lane-pottery.jpg', hue: 'orange' },
+          { store: 'Northfold', what: 'A lookbook for each season', picture: '/partners/stores/northfold.jpg', hue: 'green' },
         ],
       }), 233, [
         review('Fenwick & Moor', 5, 47, 'The store finally feels like walking into our shop.'),
@@ -435,8 +435,8 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English'],
         projectsFrom: 2500,
         work: [
-          { store: 'Vitaheal', what: 'Emails that bring customers back', picture: 'art:mail', hue: 'green' },
-          { store: 'Wattle & Wren', what: 'A first store and a letter every week', picture: 'art:storefront', hue: 'amber' },
+          { store: 'Vitaheal', what: 'Emails that bring customers back', picture: '/partners/stores/vitaheal.jpg', hue: 'green' },
+          { store: 'Wattle & Wren', what: 'A first store and a letter every week', picture: '/partners/stores/wattle-wren.jpg', hue: 'amber' },
         ],
       })
       const profile = listed(before, 191, [
@@ -496,7 +496,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         languages: ['English', 'Hindi'],
         projectsFrom: 900,
         work: [
-          { store: 'Marigold Lane Sarees', what: 'A first store, run by the family', picture: 'art:lookbook', hue: 'violet' },
+          { store: 'Marigold Lane Sarees', what: 'A first store, run by the family', picture: '/partners/stores/marigold-lane-sarees.jpg', hue: 'violet' },
         ],
       }), 88, [
         review('Marigold Lane Sarees', 5, 17, 'My mother runs the store now. She is 61 and had never used a computer for work.'),

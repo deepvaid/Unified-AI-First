@@ -1443,6 +1443,7 @@ const SUBSCRIBER_SEEDS: SubscriberSeed[] = [
 const VITAHEAL_ORDER_ID_BASE = 700_000
 const VITAHEAL_ORDER_NUMBER_BASE = 40_000
 
+/** "YYYY-MM-DD" less `days`, counted in UTC from the day's own numbers, so no time zone moves it. */
 function daysBefore(today: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = today.slice(0, 10).split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10)

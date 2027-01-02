@@ -29,9 +29,10 @@ import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useCopyText } from '@/composables/useCopyText'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
-import { frozenMeans, isNotFixed } from '@/partners/approvals'
+import { TOO_LATE, frozenMeans, isNotFixed } from '@/partners/approvals'
 import type { AccessLevel, AppListing } from '@/partners/apps'
 import {
   ACCESS_AREAS, APP_CATEGORIES, DESCRIPTION_MIN, FEATURES_MAX, FEATURES_MIN, LISTING_PARTS, SUMMARY_MAX, accessLocked, agentChecks, appSalesAt, appSlug,
@@ -40,6 +41,7 @@ import {
 import { ratesNote } from '@/partners/rates'
 import { checkState } from '@/partners/maropost'
 import { hasUnsentReply, ratingOf } from '@/partners/model'
+import { pictureOf } from '@/partners/pictures'
 import { appSteps } from '@/partners/steps'
 import { shownStatus } from '@/partners/suspension'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -54,6 +56,7 @@ const maySend = useMaySend()
 const { xs } = useDisplay()
 
 const app = computed(() => portal.appById(String(route.params.appId)))
+if (!app.value) setPageTitle('App not found')
 
 /* ── Tabs ── */
 /** It is in the app store, or was until it was frozen: it has stores and reviews. */
@@ -97,11 +100,12 @@ const nameProblem = computed(() => (typed.value ? portal.nameProblem(typed.value
 
 /** The form's pictures as `<img>` sources, and back: a drawn one keeps its short name. */
 const hue = computed(() => app.value?.look.hue ?? 'blue')
+const sourceOf = (picture: string) => (app.value ? pictureOf(app.value, picture)?.src : undefined) ?? pictureSrc(picture, hue.value)
 const pictures = computed({
-  get: () => (form.value?.pictures ?? []).map((picture) => pictureSrc(picture, hue.value)),
+  get: () => (form.value?.pictures ?? []).map(sourceOf),
   set: (sources) => {
     if (!form.value) return
-    const known = new Map(form.value.pictures.map((picture) => [pictureSrc(picture, hue.value), picture]))
+    const known = new Map(form.value.pictures.map((picture) => [sourceOf(picture), picture]))
     form.value.pictures = sources.map((source) => known.get(source) ?? source)
   },
 })
@@ -175,9 +179,11 @@ const notice = computed(() => {
   return { tone: 'error' as const, title: isNotFixed(app.value) ? 'Maropost checked it: it is not fixed yet' : `Maropost froze this app on ${calendarDay(frozen.on)}`, text: frozenMeans(app.value) }
 })
 const telling = ref(false)
+/** Somebody did something with the app while a question about it was open. */
+const tooLate = () => void toast.warning(TOO_LATE)
 function tell(note: string) {
   if (!app.value) return
-  portal.tellFixed(app.value.id, note)
+  if (!portal.tellFixed(app.value.id, note)) return tooLate()
   tab.value = 'review'
   toast.success('Sent to Maropost.')
 }
@@ -201,13 +207,13 @@ function confirm() {
   const name = app.value!.name
   if ((asking.value === 'send' || asking.value === 'live') && !maySend()) return
   if (asking.value === 'send') {
-    portal.sendApp(id, word.value)
+    if (!portal.sendApp(id, word.value)) return tooLate()
     word.value = ''
     tab.value = 'review'
     toast.success(app.value?.status === 'Approved' ? `${name} is approved.` : `${name} is with Maropost.`)
   }
   if (asking.value === 'live') {
-    portal.goLive(id)
+    if (!portal.goLive(id)) return tooLate()
     toast.success(`${name} is live.`)
   }
   if (asking.value === 'key') {
@@ -224,7 +230,7 @@ function confirm() {
 }
 function takeBack() {
   if (!app.value) return
-  portal.takeBackApp(app.value.id)
+  if (!portal.takeBackApp(app.value.id)) return tooLate()
   toast.success(`${app.value.name} is back with you.`)
 }
 
@@ -301,7 +307,7 @@ const figures = computed(() => (app.value
                     min="0"
                     prefix="$"
                     :disabled="locked || planLocked(plan.id)"
-                    :hint="planLocked(plan.id) ? `${storesText(storesOn(app, plan.id))} ${storesOn(app, plan.id) === 1 ? 'pays' : 'pay'} this price` : '0 is free'"
+                    :hint="planLocked(plan.id) ? `${storesText(storesOn(app, plan.id))} ${storesOn(app, plan.id) === 1 ? 'is' : 'are'} on this plan` : '0 is free'"
                     persistent-hint
                     @update:model-value="(price: string) => { plan.price = Math.max(0, Number(price) || 0) }"
                   />
@@ -323,7 +329,7 @@ const figures = computed(() => (app.value
         <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.sendNote || (dirty ? 'Save it, then send it for review.' : app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Approval, then send it back.' : 'You can send it for review.')" @go="goTo" />
         <div>
           <h2 class="mp-section-title mb-3">In the app store</h2>
-          <PartnerAppCard :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
+          <PartnerAppCard :app-id="app.id" :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
         </div>
       </div>
     </div>

@@ -16,6 +16,7 @@ import type { AgencyEntry } from '@/partners/directory'
 import type { MadeApp } from '@/partners/maropost'
 import type { PartnerCompany } from '@/partners/model'
 import { siteHost } from '@/partners/model'
+import { pictureOf, withLogo, withPicture } from '@/partners/pictures'
 import type { AgencyProfile } from '@/partners/profile'
 import type { Referral } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
@@ -38,7 +39,7 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   const kept = slotAt(PORTAL_KEY, browserStorage(), (_value): _value is unknown => true)
   const slot: DemoSlot<PortalBook> = { ...kept, load: () => usableBook(kept.load()) }
   const book = ref(slot.load() ?? newBook())
-  const keeper = keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? newBook() })
+  const keeper = keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? newBook() }, 'This browser is full, or keeps nothing. What you change here will be gone after a reload.')
 
   const now = new Date()
   const today = () => localDateKey(new Date())
@@ -60,11 +61,17 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   /** The records somebody changed, as they are this month. The customers from before the portal are the sample's: no page changes them. */
   const changed = computed(() => new Map(Object.entries(book.value.changed).map(([id, record]): [string, CompanyRecord] => {
     const months = monthsAfter(book.value.changedIn?.[id] ?? today(), today())
-    return [id, { ...record, apps: record.apps.map((app) => appLater(app, months)), earlier: seeds.get(id)?.earlier }]
+    // One kept from before the sample apps had pictures: a drawing that has none in its place is no longer there.
+    const apps = record.apps.map((app) => appLater({ ...app, look: withLogo(app.id, app.look), pictures: app.pictures.filter((picture) => pictureOf(app, picture)) }, months))
+    return [id, { ...record, apps, themes: record.themes.map(withPicture), earlier: seeds.get(id)?.earlier }]
   })))
   const recordOf = (id: string): CompanyRecord => changed.value.get(id) ?? seeds.get(id) ?? applicantRecord(joined.value.find((one) => one.id === id)!)
 
-  const companies = computed<PartnerCompany[]>(() => [...ALL_PARTNERS, ...joined.value.map(applicantCompany)].map((company) => ({ ...company, tier: book.value.tiers[company.id] ?? company.tier, suspended: !!recordOf(company.id).suspended })))
+  /** Each with the logo Maropost approved last, where it uploaded one. */
+  const companies = computed<PartnerCompany[]>(() => [...ALL_PARTNERS, ...joined.value.map(applicantCompany)].map((company) => {
+    const { suspended, profile } = recordOf(company.id)
+    return { ...company, ...(profile?.listed?.logo && { look: { ...company.look, logo: profile.listed.logo } }), tier: book.value.tiers[company.id] ?? company.tier, suspended: !!suspended }
+  }))
   const companyById = (id: string) => companies.value.find((company) => company.id === id)
   const tierIn = (id: string, month: string) => tierInMonth(companyById(id)!.tier, book.value.tierChanges?.[id], month)
   /** A partner's own terms in a month (yyyy-mm): from the one it accepted them in. */

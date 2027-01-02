@@ -18,6 +18,8 @@ export function useOpenRecord<T>(find: (id: string) => T | undefined) {
   }, { immediate: true })
 
   const record = computed(() => (id.value ? find(id.value) : undefined))
+  /** The address names one that is not here. */
+  const missing = computed(() => !!id.value && !record.value)
   /** The last one that was open: the drawer keeps its words while it slides away. */
   const shown = shallowRef(record.value)
   watch(record, (now) => { if (now) shown.value = now })
@@ -33,7 +35,7 @@ export function useOpenRecord<T>(find: (id: string) => T | undefined) {
       void router.replace({ query: rest })
     },
   })
-  return { record, shown, drawer, open }
+  return { record, shown, missing, drawer, open }
 }
 
 /**

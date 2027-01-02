@@ -9,7 +9,7 @@ import {
   appLater, newApp, nextAppId, priceFrom, publishApp, sandboxKey, storesAt, submitApp, withdrawApp,
 } from '../../src/partners/apps.ts'
 import { APP_DRAWINGS, pictureSrc } from '../../src/partners/appArt.ts'
-import { commissionOf, earnedThisYear, monthsAfter, monthsTo, nextPayout, payoutDay, statementsFor } from '../../src/partners/earnings.ts'
+import { EARLIER, commissionOf, earnedThisYear, monthsAfter, monthsTo, nextPayout, payoutDay, payoutMonths, sourcesOf, statementsFor } from '../../src/partners/earnings.ts'
 import { saveDetails } from '../../src/partners/office.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import { ratingOf, ratingSplit, refersCustomers, sellsApps, siteHost, typesText, withReply } from '../../src/partners/model.ts'
@@ -106,6 +106,11 @@ test('the store data an app uses only changes before a review', () => {
   assert.equal(accessLocked(app('Slotwise Delivery')), true)
 })
 
+test('the price check names a plan called Free once', () => {
+  const price = (names: [string, number][]) => agentChecks({ ...seedRecord('quillmark', TODAY).apps[0]!, plans: names.map(([name, amount]) => ({ id: name, name, price: amount, includes: '' })) }).find((check) => check.id === 'price')!.detail
+  assert.deepEqual([price([['Free', 0], ['Plus', 9]]), price([['Starter', 0]])], ['Free, Plus $9 a month.', 'Starter Free.'])
+})
+
 test('the review agent hands edits and personal data to a person', () => {
   const by = (one: PartnerApp) => Object.fromEntries(agentChecks(one).map((check) => [check.id, check.result]))
   assert.deepEqual(by(app('Tallyback Returns')), { listing: 'passed', links: 'passed', price: 'passed', edit: 'person', personal: 'person' })
@@ -140,6 +145,36 @@ test('earnings add up: a month is its lines, app sales less the share, and a com
   const monthly = work.referrals.filter(isCustomer).reduce((total, one) => total + one.monthly, 0) + work.earlier!.monthly
   assert.ok(Math.abs(now.commission - monthly * PREMIER.commission) < 0.02)
   assert.equal(earnedThisYear(statements, TODAY), cents(statements.reduce((total, one) => total + one.total, 0)))
+})
+
+test('what a month came from is all of it, the most first, beside the month before', () => {
+  const record = seedRecord('quillmark', TODAY)
+  const [last, now] = statementsFor(record, TODAY, () => PREMIER).slice(-2)
+  const sources = sourcesOf(now!, last)
+  assert.equal(Math.round(sources.reduce((sum, one) => sum + one.earned, 0) * 100), Math.round(now!.total * 100))
+  assert.equal(sources.at(-1)!.id, EARLIER, 'many customers in one line are last')
+  const named = sources.slice(0, -1).map((one) => one.earned)
+  assert.deepEqual(named, [...named].sort((a, b) => b - a))
+  assert.ok(sourcesOf(now!).every((one) => one.before === 0), 'without a month before, everything is new')
+  const change = (list: typeof sources) => cents(list.reduce((sum, one) => sum + one.earned - one.before, 0))
+  assert.equal(change(sources), cents(now!.total - last!.total))
+  // An app no store pays for any more is still named: the fall has a reason.
+  const giftwell = now!.lines.find((line) => line.name === 'Giftwell Notes')!
+  const without = { ...now!, lines: now!.lines.filter((line) => line !== giftwell), total: cents(now!.total - giftwell.earned) }
+  const fell = sourcesOf(without, last)
+  assert.deepEqual(fell.filter((one) => one.name === 'Giftwell Notes').map(({ earned, sales }) => [earned, sales]), [[0, 0]])
+  assert.equal(change(fell), cents(without.total - last!.total))
+})
+
+test('the next payout has every month that waited for its day, and is none once all is paid', () => {
+  const advisor = seedRecord('pennant-rye', TODAY)
+  const terms = () => termsOf({ types: ['advisor'], tier: 'Select' })
+  assert.deepEqual(payoutMonths(statementsFor(advisor, TODAY, terms)).map((one) => one.month.key), ['2026-12'])
+  const waited = { ...advisor, paused: [{ from: '2026-11-01', until: '2027-01-02' }] }
+  assert.deepEqual(payoutMonths(statementsFor(waited, new Date(2027, 0, 3), terms)).map((one) => one.month.key), ['2026-10', '2026-11', '2026-12'])
+  const after = statementsFor(advisor, new Date(2027, 10, 20), terms)
+  assert.ok(after.some((one) => one.total > 0))
+  assert.deepEqual([nextPayout(after), payoutMonths(after)], [undefined, []], 'its 12 months are over, and paid')
 })
 
 test('a referred customer earns from the month it was won, and one that is not won never does', () => {
@@ -356,4 +391,15 @@ test('a kept record that does not fit costs only itself, never the rest of the w
   const mended = usableBook(JSON.parse(JSON.stringify(torn)))!
   assert.deepEqual([mended.companyId, mended.tiers, mended.applications!.length, mended.approvals!.length, Object.keys(mended.changed)], [newBook().companyId, { fennimoor: 'Premier' }, seedApplications(TODAY).length, seedApprovals(TODAY).length, ['fennimoor']])
   for (const value of [null, 3, 'text', {}, { changed: 4 }]) assert.equal(usableBook(value), null)
+})
+
+test('what an earlier version kept reads as it is said now', () => {
+  const kept = { ...newBook(), approvals: seedApprovals(TODAY).map((one) => (one.id === 'a6' ? { ...one, companyId: 'hollowmere', terms: { share: 0.12 }, on: '2026-12-31' } : one)), changed: { larkfield: seedRecord('larkfield', TODAY) } }
+  kept.changed.larkfield.profile!.events[0]!.note = 'In the partner directory'
+  const now = usableBook(JSON.parse(JSON.stringify(kept)))!
+  const request = now.approvals!.find((one) => one.id === 'a6')!
+  assert.deepEqual([request.companyId, request.terms, request.on, now.approvals!.length], ['dovetide', { share: 0.15 }, '2026-12-31', kept.approvals.length], 'the sample request nobody could sign')
+  assert.equal(now.changed.larkfield!.profile!.events[0]!.note, 'In the agency directory')
+  const decided = { ...kept, approvals: kept.approvals.map((one) => (one.id === 'a6' ? { ...one, answer: { as: 'Declined', by: 'you', on: '2027-01-02', note: 'No.' } } : one)) }
+  assert.equal(usableBook(JSON.parse(JSON.stringify(decided)))!.approvals!.find((one) => one.id === 'a6')!.companyId, 'hollowmere', 'not one that somebody decided')
 })

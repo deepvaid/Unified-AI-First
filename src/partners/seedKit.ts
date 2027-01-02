@@ -99,7 +99,7 @@ export function seedKit(companyId: string, today: Date) {
     hidden: false,
     note: '',
     events: [
-      { date: ago(days), status: 'Published', note: 'In the partner directory' },
+      { date: ago(days), status: 'Published', note: 'In the agency directory' },
       { date: ago(days + 4), status: 'Pending approval', note: 'Sent for approval' },
     ],
     reviews,

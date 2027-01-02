@@ -5,7 +5,7 @@
 
 import { localDateKey, parseLocalDateKey } from '../utils/localDate.ts'
 import type { PartnerApp } from './apps.ts'
-import { appSalesAt, storesAt } from './apps.ts'
+import { appSalesAt, payingText, storesAt } from './apps.ts'
 import type { CompanyDetails } from './office.ts'
 import { payoutGaps } from './office.ts'
 import type { Terms } from './rates.ts'
@@ -140,13 +140,12 @@ export interface Earner {
 export function statementFor(month: Month, { apps, referrals, earlier, ...earner }: Earner, today: Date, terms: Terms): Statement {
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
-    const stores = storesAt(app, month.ago)
-    if (!stores) return []
+    if (!storesAt(app, month.ago)) return []
     return [{
       id: app.id,
       kind: 'app',
       name: app.name,
-      detail: `${stores.toLocaleString('en-US')} ${stores === 1 ? 'store' : 'stores'}`,
+      detail: payingText(app, month.ago),
       sales,
       earned: cents(sales * (1 - terms.share)),
     }]
@@ -189,12 +188,37 @@ export const statementsFor = (earner: Earner, today: Date, termsIn: (month: stri
 export const sumOf = (statements: readonly Statement[], part: 'sales' | 'maropostShare' | 'apps' | 'commission' | 'total'): number =>
   cents(statements.reduce((total, one) => total + one[part], 0))
 
+/** An amount of a month, and what it was the month before; `before` is 0 for something new. */
+export interface Source extends StatementLine {
+  before: number
+}
+/** What a month's earnings came from, and what stopped since the month before, the biggest first. The customers from before the portal are last: they are many in one line. */
+export function sourcesOf({ lines }: Statement, last?: Statement): Source[] {
+  const same = (a: StatementLine) => (b: StatementLine) => a.kind === b.kind && a.id === b.id
+  const gone = (last?.lines ?? []).filter((was) => was.earned && !lines.some(same(was)))
+  return [
+    ...lines.map((line) => ({ ...line, before: last?.lines.find(same(line))?.earned ?? 0 })),
+    ...gone.map((was) => ({ ...was, earned: 0, before: was.earned, ...(was.sales !== null && { sales: 0, detail: 'No store pays now' }) })),
+  ].sort((a, b) => Number(a.id === EARLIER) - Number(b.id === EARLIER) || Math.max(b.earned, b.before) - Math.max(a.earned, a.before))
+}
+
 /** The next payout: the earliest month that has earnings and is not paid out yet. */
 export const nextPayout = (statements: readonly Statement[]): Statement | undefined => statements.find((one) => one.total > 0 && one.status !== 'Sent to bank')
+/** The months that go out with it: those that waited go out on one day. None when everything is paid. */
+export function payoutMonths(statements: readonly Statement[]): Statement[] {
+  const next = nextPayout(statements)
+  return next ? statements.filter((one) => one.total > 0 && one.paidOn === next.paidOn) : []
+}
 
 /** What months that are over come to and is not on its way yet; `held`: only what is on hold. The running month is not due. */
-export const dueOf = (statements: readonly Statement[], held = false): number =>
-  sumOf(statements.filter(({ month, status }) => month.ago > 0 && (status === 'On hold' || (!held && status === 'Upcoming'))), 'total')
+export const dueOf = (statements: readonly Statement[], held = false): number => sumOf(dueMonths(statements, held), 'total')
+const dueMonths = (statements: readonly Statement[], held: boolean): Statement[] =>
+  statements.filter(({ month, status, total }) => total > 0 && month.ago > 0 && (status === 'On hold' || (!held && status === 'Upcoming')))
+/** Which months that is, as the running one can be on hold beside them: "for December 2026", or "up to December 2026" for several. */
+export function dueFor(statements: readonly Statement[], held = false): string {
+  const due = dueMonths(statements, held)
+  return due.length ? `${due.length > 1 ? 'up to' : 'for'} ${due[due.length - 1]!.month.label}` : ''
+}
 /** The next day payouts go out, from a day on. */
 export const nextPayoutDay = (today: string): string => payoutDayFrom(today)
 

@@ -28,12 +28,13 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** An app has a glyph, a company its initials, and either can have a picture. */
+/** A company and an app have a logo. Without one an app is its glyph and a company its initials; an uploaded one goes before all. */
 export const Variants: Story = {
   render: grid({ PartnerMark }, [
+    { label: 'Logo', args: { look: { hue: 'violet', initials: 'QL', logo: '/partners/companies/quillmark.svg' } } },
     { label: 'Glyph', args: { look: { hue: 'violet', icon: 'gift' } } },
     { label: 'Initials', args: { look: { hue: 'orange', initials: 'FS' } } },
-    { label: 'Picture', args: { look: { hue: 'green', initials: 'QL' }, src: pictureSrc('art:chart', 'green') } },
+    { label: 'Uploaded', args: { look: { hue: 'green', initials: 'QL' }, src: pictureSrc('art:chart', 'green') } },
   ]),
 }
 

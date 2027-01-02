@@ -10,6 +10,7 @@ import { readIdea } from '../../src/storeMaker/idea.ts'
 import { KINDS, LOOKS } from '../../src/storeMaker/looks.ts'
 import type { MadeStore } from '../../src/storeMaker/madeStores.ts'
 import type { InstallContext } from '../../src/storefront/demoStores/types.ts'
+import { PLACES, beIn } from '../support/places.ts'
 import { IDEAS } from './ideas.ts'
 
 const ctx: InstallContext = {
@@ -45,6 +46,15 @@ test('twenty ideas, twenty stores: readable, complete, and nothing left blank', 
     assert.equal(store.campaigns.length + store.plans.length + store.sizeCharts.length, 0)
   }
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: the business prices of a store made now start today`, (t) => {
+    beIn(t, there)
+    const made: MadeStore = { ...madeFrom(IDEAS[0]!), madeAt: there.at, features: { trade: { discount: 20, minOrder: 200, approvedOnly: false } } }
+    const { priceLists, settings } = buildMade(made, ctx).trade!
+    assert.deepEqual([priceLists[0]!.startDate, settings.terms.version], [there.today, there.today.slice(0, 7)])
+  })
+}
 
 test('every look stays readable as a storefront', () => {
   const brand = madeFrom(IDEAS[1]!).brand

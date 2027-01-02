@@ -12,6 +12,9 @@ export const VISITOR = { store: 'Scooter Village', agencies: ['quillmark'] } as 
 /** The list as the visitor left it: the address behind a page (`history.state.back`), when it is that list with something asked. */
 export const searchBehind = (back: unknown, list: string): string | undefined => (typeof back === 'string' && back.startsWith(`${list}?`) ? back : undefined)
 
+/** Whether the page behind is that list, asked for something or not. */
+export const listBehind = (back: unknown, list: string): boolean => back === list || !!searchBehind(back, list)
+
 /** An email to an agency that says who writes and where it was found. */
 export const mailToAgency = (agency: string, email: string): string =>
   `mailto:${email}?subject=${encodeURIComponent(`${VISITOR.store} is looking for an agency`)}&body=${encodeURIComponent(`Hello ${agency}, we found you in the Maropost agency directory. We need help with `)}`

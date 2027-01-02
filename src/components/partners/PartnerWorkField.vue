@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 import { PRODUCT_IMAGE_TYPES, prepareProductImage } from '@/components/products/productMedia'
 import { useToast } from '@/composables/useToast'
-import { pictureSrc } from '@/partners/appArt'
+import { workPicture } from '@/partners/pictures'
 import type { AgencyWork } from '@/partners/profile'
 import { WORK_MAX } from '@/partners/profile'
 import type { TagColor } from '@/service/model'
@@ -52,7 +52,7 @@ async function picked(event: Event) {
   <div ref="root" class="work-field">
     <div v-for="(one, at) in work" :key="at" class="work-field__one">
       <button type="button" class="work-field__picture" :disabled="disabled" :aria-label="`Change the picture of ${one.store || 'this store'}`" @click="choose(at)">
-        <img :src="pictureSrc(one.picture, one.hue)" alt="">
+        <img :src="workPicture(one)" alt="">
         <v-icon size="16" class="work-field__pencil" aria-hidden="true">pencil</v-icon>
       </button>
       <div class="work-field__words">

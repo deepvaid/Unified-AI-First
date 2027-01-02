@@ -9,7 +9,9 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
+import { useNewButton } from './useNewButton'
 import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useTabInAddress } from '@/composables/useTabInAddress'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
@@ -26,6 +28,9 @@ const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
+/** The one that is open: `?open=`. */
+const { record: opened, shown: one, missing, drawer, open } = useOpenRecord((id) => network.themes.find(({ theme }) => theme.id === id))
+
 interface Entry { theme: PartnerTheme; company: PartnerCompany }
 /** One with a newer version on its way is in the store too, but nothing of a suspended partner is. */
 const GROUPS: { key: string; label: string; holds: (entry: Entry) => boolean }[] = [
@@ -34,7 +39,7 @@ const GROUPS: { key: string; label: string; holds: (entry: Entry) => boolean }[]
   { key: 'partner', label: 'With the partner', holds: ({ theme: { status }, company }) => ['Changes requested', 'Approved', 'Unpublished', 'Rejected'].includes(status) || (status === 'Published' && !!company.suspended) },
   { key: 'store', label: 'In the theme store', holds: ({ theme, company }) => !!theme.live && !company.suspended },
 ]
-const tab = ref('all')
+const tab = useTabInAddress(GROUPS.map(({ key }) => key), () => missing.value)
 const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.themeQueue.filter(holds).length })))
 const rows = computed(() => admin.themeQueue.filter(GROUPS.find((group) => group.key === tab.value)!.holds)
   .map(({ theme, company }) => ({ id: theme.id, theme, name: theme.name, partner: company.name, version: newest(theme).version, status: shownStatus(theme.status, company.suspended), sent: newest(theme).sent })))
@@ -48,9 +53,7 @@ const HEADERS = [
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 
-/* ── One theme: `?open=` ── */
-const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => network.themes.find(({ theme }) => theme.id === id))
-
+/* ── One theme ── */
 /** Sending it back or saying no asks for the reason first. */
 const answer = ref<'Changes requested' | 'Rejected' | null>(null)
 const note = ref('')
@@ -58,9 +61,11 @@ watch([() => opened.value?.theme.id, () => opened.value?.theme.status], () => {
   answer.value = null
   note.value = ''
 })
+const { fresh, press } = useNewButton()
 function begin() {
   if (!opened.value) return
   admin.beginThemeReview(opened.value.theme.id)
+  press()
 }
 function approve() {
   if (!opened.value) return
@@ -119,9 +124,9 @@ function sendBack() {
           <v-btn :color="answer === 'Rejected' ? 'error' : 'primary'" variant="flat" class="text-none" :disabled="!note.trim()" @click="sendBack">{{ answer === 'Rejected' ? 'Refuse the theme' : 'Send to the partner' }}</v-btn>
         </template>
         <template v-else>
-          <v-btn variant="text" class="text-none" @click="answer = 'Rejected'">Refuse</v-btn>
-          <v-btn variant="outlined" class="text-none" @click="answer = 'Changes requested'">Ask for changes</v-btn>
-          <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" @click="approve">Approve</v-btn>
+          <v-btn variant="text" class="text-none" :disabled="fresh" @click="answer = 'Rejected'">Refuse</v-btn>
+          <v-btn variant="outlined" class="text-none" :disabled="fresh" @click="answer = 'Changes requested'">Ask for changes</v-btn>
+          <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" :disabled="fresh" @click="approve">Approve</v-btn>
         </template>
       </template>
     </PartnerFormDrawer>
@@ -135,11 +140,16 @@ function sendBack() {
   width: 64px;
   aspect-ratio: 16 / 10;
   border-radius: var(--mp-radius-8);
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+  outline-offset: -1px;
   object-fit: cover;
 }
 
 .theme-picture {
   width: 100%;
+  aspect-ratio: 16 / 10;
   border-radius: var(--mp-radius-12);
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+  outline-offset: -1px;
 }
 </style>

@@ -7,7 +7,7 @@
 import type { PortalPlace } from './activity.ts'
 import type { PartnerCompany, PartnerTier, PartnerType } from './model.ts'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, ratingOf } from './model.ts'
-import { storesAt } from './apps.ts'
+import { storesWith } from './apps.ts'
 import { inDirectory } from './profile.ts'
 import type { OwnTerms } from './rates.ts'
 import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent, termsOf } from './rates.ts'
@@ -112,6 +112,9 @@ const lines = (company: PartnerCompany, tier: PartnerTier, keep: (row: TierBenef
 }
 /** What a partner has at a tier. */
 export const benefitsAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== false)
+/** Whether some of it is money, also for a partner that has not earned any yet, and whether that rests on the share of app sales, which is a proposal. */
+export const addsMoney = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === COMMISSION || title === APP_SALES)
+export const addsProposed = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === APP_SALES)
 /** What a tier adds to the one below it, or makes better. */
 export const changesAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== row.values[at - 1])
 
@@ -123,7 +126,7 @@ export const TIER_RULE = 'The partner team looks every three months. A tier you 
 interface TierFigures {
   /** Customers it brought that are with Maropost now. */
   customers: number
-  /** Stores on its live apps: one that uses two counts twice. */
+  /** Stores on its live apps, also while those are stopped with a suspended partner: one that uses two counts twice. */
   installs: number
   /** The average its apps, or its agency profile, got; 0 while there is no review. */
   appRating: number
@@ -170,14 +173,15 @@ export function figuresOf(record: CompanyRecord): TierFigures {
   const onAgency = record.profile?.reviews ?? []
   return {
     customers: activeCustomers(record),
-    installs: live.reduce((total, app) => total + storesAt(app), 0),
+    installs: live.reduce((total, app) => total + storesWith(app), 0),
     appRating: ratingOf(onApps)?.average ?? 0,
     agencyRating: ratingOf(onAgency)?.average ?? 0,
     waiting: onApps.filter(needsReply).length,
   }
 }
-/** What a partner can do about a mark it misses, from where it stands now. */
-function wayTo(mark: keyof TierFigures, { apps, profile }: CompanyRecord): TierPath['act'] {
+/** What a partner can do about a mark it misses, from where it stands now. Nothing where that has to be sent, or found by merchants, and it is suspended. */
+function wayTo(mark: keyof TierFigures, { apps, profile, suspended }: CompanyRecord): TierPath['act'] {
+  if (suspended && (mark === 'customers' || mark === 'agencyRating')) return undefined
   if (mark === 'customers') return { label: 'Refer a customer', to: { name: 'PartnerReferrals', query: { new: '1' } } }
   if (mark === 'waiting') return { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: apps.find((one) => one.reviews.some(needsReply))!.id }, query: { tab: 'reviews' } } }
   // Only a customer who finds the agency can review it.
@@ -226,12 +230,19 @@ export function pathsTo(tier: PartnerTier, company: PartnerCompany, record: Comp
     }
   }).sort((a, b) => missingOf(a).length - missingOf(b).length)
 }
+const joined = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '')
+/** What is missing on one way up, as words: "1 more customer". '' when nothing is. What is to have comes before what is to do. */
+export function missingText(path: TierPath): string {
+  const gaps = missingOf(path).map((mark) => mark.gap)
+  const toDo = gaps.filter((gap) => gap.startsWith('to '))
+  return [joined(gaps.filter((gap) => !toDo.includes(gap))), ...toDo].filter(Boolean).join(', and ')
+}
 /** Where a partner stands on the way up, in one sentence: by the kind that has the least missing. */
 export function standing(company: PartnerCompany, record: CompanyRecord): string {
   const next = tierAbove(company.tier)
   if (!next) return 'This is the highest tier.'
-  const gaps = missingOf(pathsTo(next, company, record)[0]!).map((mark) => mark.gap)
-  return gaps.length ? `For ${next} you still need ${gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps[gaps.length - 1]}` : gaps[0]}.` : `You have what ${next} takes. The partner team decides when it looks next.`
+  const missing = missingText(pathsTo(next, company, record)[0]!)
+  return missing ? `For ${next} you still need ${missing}.` : `You have what ${next} takes. The partner team decides when it looks next.`
 }
 /** What a partner is still missing for a tier, as Maropost says it: "1 more customer"; '' when it has all of it. */
 export function missingFor(tier: PartnerTier, company: PartnerCompany, record: CompanyRecord): string {

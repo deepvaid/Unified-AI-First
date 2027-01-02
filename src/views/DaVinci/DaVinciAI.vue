@@ -121,6 +121,7 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
           aria-label="Ask Da Vinci"
           placeholder="Ask about your store, or say what to make"
           rows="2"
+          max-rows="8"
           auto-grow
           hide-details
           @keydown.enter.exact="onEnter"
@@ -195,6 +196,12 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
 </template>
 
 <style scoped>
+/* The button stays beside the last line as the question grows, and past eight lines the box scrolls. */
+.dv-ask :deep(.v-field__append-inner) {
+  align-self: flex-end;
+  padding-block-end: var(--mp-space-8);
+}
+
 .dv-ask {
   display: flex;
   flex-direction: column;

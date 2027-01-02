@@ -200,7 +200,7 @@ export const useContactsStore = defineStore('contacts', () => {
         tags: ['Loyalty'],
         revenue: m.spend.toFixed(2),
         orders: m.visits,
-        lastActive: new Date().toISOString().split('T')[0]!,
+        lastActive: localDateKey(new Date()),
         createdAt: m.since,
         avatarUrl: `https://i.pravatar.cc/96?u=loyalty-${i + 1}`,
         loyalty: {
@@ -221,7 +221,7 @@ export const useContactsStore = defineStore('contacts', () => {
   /** Enrol a shopper at the register. */
   function addLoyaltyContact(payload: { name: string; email: string; phone: string; homeLocationId: string }): Contact {
     const [firstName = payload.name, ...rest] = payload.name.split(' ')
-    const today = new Date().toISOString().split('T')[0]!
+    const today = localDateKey(new Date())
     const contact: Contact = {
       id: contacts.value.reduce((max, c) => Math.max(max, c.id), 0) + 1,
       firstName,
@@ -253,7 +253,7 @@ export const useContactsStore = defineStore('contacts', () => {
     contact.loyalty.visits += 1
     contact.orders += 1
     contact.revenue = (parseFloat(contact.revenue) + amount).toFixed(2)
-    contact.lastActive = new Date().toISOString().split('T')[0]!
+    contact.lastActive = localDateKey(new Date())
     contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
     keepMember(contact)
   }
@@ -745,7 +745,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const byHand = options.onboarding !== false
     const accountId = byHand && usePlgStore().signedUp(accounts.activeId) ? accounts.activeId : options.accountId
     const id = contacts.value.reduce((max, c) => Math.max(max, c.id), 0) + 1
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateKey(new Date())
     const contact: Contact = {
       id,
       firstName: input.firstName ?? '',
@@ -907,7 +907,7 @@ export const useContactsStore = defineStore('contacts', () => {
   function addSegment(input: Omit<Segment, 'id' | 'lastCalc'>): Segment {
     const deleted = accounts.signedUp ? readLastDeleted(browserStorage(), accounts.activeId) : 0
     const id = segmentRows.value.reduce((max, s) => Math.max(max, s.id), deleted) + 1
-    const segment: Segment = { ...input, id, lastCalc: new Date().toISOString().slice(0, 10) }
+    const segment: Segment = { ...input, id, lastCalc: localDateKey(new Date()) }
     segmentRows.value.unshift(segment)
     keepSegments()
     return segment
@@ -929,7 +929,7 @@ export const useContactsStore = defineStore('contacts', () => {
   }
 
   function recalcSegment(id: number): void {
-    updateSegment(id, { lastCalc: new Date().toISOString().slice(0, 10) })
+    updateSegment(id, { lastCalc: localDateKey(new Date()) })
   }
 
   return {

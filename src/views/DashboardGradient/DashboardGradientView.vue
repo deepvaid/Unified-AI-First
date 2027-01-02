@@ -27,6 +27,7 @@ import { useDashboardsStore } from '@/stores/useDashboards'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useToast } from '@/composables/useToast'
 import { CONNECTED_APPS } from '@/navigation/apps'
+import { localDateKey } from '@/utils/localDate'
 import { applyChartPalette, CHART_THEMES, type ChartPalette } from '@/plugins/chartPalette'
 
 const route = useRoute()
@@ -308,7 +309,7 @@ const selectedPresetOption = computed(() =>
 )
 const dateRangeLabel = computed(() => selectedPresetOption.value?.title ?? 'Last 30 days')
 function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+  return localDateKey(new Date())
 }
 
 function openDateMenu() {

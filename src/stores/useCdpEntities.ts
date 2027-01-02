@@ -4,6 +4,7 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { keepOwnRows } from '@/stores/ownRows'
+import { localDateKey } from '@/utils/localDate'
 
 // ── Contact Lists ──────────────────────────────────────────────────────────────
 
@@ -157,7 +158,7 @@ export interface SecureList {
   lastAccessed: string
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => localDateKey(new Date())
 
 /** The list a Vitaheal store campaign is announced to. */
 export const VITAHEAL_CUSTOMERS_LIST_ID = 901

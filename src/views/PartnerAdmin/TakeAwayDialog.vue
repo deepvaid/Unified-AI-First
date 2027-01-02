@@ -5,6 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MpDialog from '@/components/MpDialog.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE, approveBy, blankFreeze, freezeProblems } from '@/partners/approvals'
 import type { PartnerApp } from '@/partners/apps'
@@ -32,7 +33,7 @@ watch(open, () => {
   form.value = blankFreeze()
   tried.value = false
 })
-const typed = computed(() => !!(form.value.why.trim() || form.value.fix.trim()))
+const typed = computed(() => open.value && !!(form.value.why.trim() || form.value.fix.trim()))
 const problems = computed(() => (tried.value ? freezeProblems(form.value) : {}))
 /** The stores that would lose it. One that is frozen and stopped by itself has gone already. */
 const apps = computed(() => (props.app ? [props.app] : network.recordOf(props.company.id).apps.filter((app) => !app.frozen?.stops)).filter((app) => storesWith(app)))
@@ -88,6 +89,7 @@ function ask() {
       <v-btn :color="form.urgent ? 'error' : 'primary'" variant="flat" class="text-none" @click="ask">{{ form.urgent ? words.button : 'Ask for approval' }}</v-btn>
     </template>
   </MpDialog>
+  <PartnerLeaveQuestion :typed="typed" />
 </template>
 
 <style scoped>

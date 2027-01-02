@@ -12,6 +12,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useNewForm, useOpenRecord } from '@/composables/useOpenRecord'
@@ -211,6 +212,7 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
         <v-btn color="primary" variant="flat" class="text-none" @click="handOver">Send invitation</v-btn>
       </template>
     </MpDialog>
+    <PartnerLeaveQuestion :typed="handOpen && !!email.trim()" />
   </div>
 </template>
 

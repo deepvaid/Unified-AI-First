@@ -20,6 +20,7 @@ import { useCopilotStore, type IntentCardsProps } from '@/stores/useCopilot'
 import { shortDate } from '@/stores/dashboards/period'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore, type Ticket } from '@/stores/useTickets'
+import { parseLocalDateKey } from '@/utils/localDate'
 
 // Support tickets: one summed up, some listed, given to somebody, closed, and a reply put in the ticket's reply box. The
 // tickets are looked up here and never guessed. A reply is written from what the order says; an internal note is never in it,
@@ -238,7 +239,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     return {
       number: order.orderNumber, status: orderStatusOf(order), isCharged: /^(?:paid|partially refunded|refunded)$/i.test(order.paymentStatus), isByHand: refundedByHand(order), isRegister: !!order.pos,
       canCancel: !order.pos && commerce.cancelStateOf(order).allowed, hasLeft: hasLeft(shown.status), isDelivered: /^delivered$/i.test(shown.status), isReturning: shown.status === 'Return Requested',
-      ...(back > 0 ? { refunded: { amount: money(back, order.currency), all: order.paymentStatus === 'Refunded', ...(on ? { on: shortDate(new Date(on)) } : {}) } } : {}),
+      ...(back > 0 ? { refunded: { amount: money(back, order.currency), all: order.paymentStatus === 'Refunded', ...(on ? { on: shortDate(parseLocalDateKey(on)) } : {}) } } : {}),
       ...(tracking ? { parcel: { courier: tracking.courier ?? undefined, tracking: tracking.number ?? undefined } } : {}),
     }
   }

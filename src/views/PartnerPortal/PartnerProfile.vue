@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The agency's own profile for the partner directory: written here, sent to Maropost for approval
+// The agency's own profile for the agency directory: written here, sent to Maropost for approval
 // (MEI-514, MEI-518), previewed as a merchant will see it, with the reviews customers left.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -161,7 +161,7 @@ const LISTS = [
           <v-card flat border rounded="lg" class="mp-card-inset">
             <MpFormGrid :cols="2">
               <MpFormSection title="Who you are" :heading-level="2" />
-              <MpFormField class="mp-form-grid__full" label="Logo" hint="PNG, JPG or WEBP. Your initials show without one.">
+              <MpFormField class="mp-form-grid__full" label="Logo" :hint="form.logo || portal.company.look.logo ? 'PNG, JPG or WEBP.' : 'PNG, JPG or WEBP. Your initials show without one.'">
                 <div class="d-flex align-center gap-3">
                   <PartnerMark :look="portal.company.look" :src="form.logo || undefined" size="lg" />
                   <v-btn variant="outlined" class="text-none" :disabled="locked" @click="picker?.click()">{{ form.logo ? 'Change logo' : 'Upload logo' }}</v-btn>
@@ -216,7 +216,7 @@ const LISTS = [
     </div>
 
     <template v-else-if="tab === 'preview'">
-      <p class="text-body-2 text-medium-emphasis mb-0">What a merchant sees in the partner directory{{ dirty ? ', with the changes you have not saved' : '' }}.</p>
+      <p class="text-body-2 text-medium-emphasis mb-0">What a merchant sees in the agency directory{{ portal.suspended ? ' once you are active again' : '' }}{{ dirty ? ', with the changes you have not saved' : '' }}.</p>
       <PartnerAgencyPage :company="portal.company" :fields="form" :reviews="profile.reviews" />
     </template>
 

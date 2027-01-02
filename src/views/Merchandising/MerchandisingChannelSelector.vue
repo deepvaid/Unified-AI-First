@@ -9,6 +9,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import ChannelMark from '@/components/saleschannels/ChannelMark.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChannels'
+import { localDayOf } from '@/utils/localDate'
 import {
   channelDomain,
   merchandisingChannels,
@@ -144,7 +145,7 @@ function openChannel(channel: SalesChannel) {
         </template>
 
         <template v-slot:item.lastActivityAt="{ item }">
-          <span class="text-body-2">{{ item.lastActivityAt.slice(0, 10) }}</span>
+          <span class="text-body-2">{{ localDayOf(item.lastActivityAt) }}</span>
         </template>
 
         <template v-slot:item.open="{ item }">
