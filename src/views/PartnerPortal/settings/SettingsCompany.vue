@@ -19,6 +19,9 @@ const portal = usePartnerPortal()
 const office = usePartnerOffice()
 
 const missing = computed(() => office.missing)
+const payouts = computed(() => (missing.value.length ? { title: 'Not ready for payouts yet', text: `Still missing: ${missing.value.join(', ')}.` }
+  : portal.suspended ? { title: 'Payouts wait', text: 'Your details are complete. Payouts go out again once you are active.' }
+    : { ready: true, title: 'Ready for payouts', text: `Maropost pays into the account ending in ${office.details.bankEnding}.` }))
 const drawer = ref(false)
 const form = ref<CompanyDetails>({ ...office.details })
 const tried = ref(false)
@@ -40,11 +43,11 @@ function save() {
 
 <template>
   <div class="d-flex flex-column gap-4">
-    <v-card flat border rounded="lg" class="mp-card-inset payouts" :class="{ 'is-ready': !missing.length }">
-      <v-icon size="24" aria-hidden="true">{{ missing.length ? 'landmark' : 'circle-check' }}</v-icon>
+    <v-card flat border rounded="lg" class="mp-card-inset payouts" :class="{ 'is-ready': payouts.ready }">
+      <v-icon size="24" aria-hidden="true">{{ payouts.ready ? 'circle-check' : 'landmark' }}</v-icon>
       <div class="payouts__body">
-        <h2 class="mp-section-title">{{ missing.length ? 'Not ready for payouts yet' : 'Ready for payouts' }}</h2>
-        <p class="mb-0">{{ missing.length ? `Still missing: ${missing.join(', ')}.` : `Maropost pays into the account ending in ${office.details.bankEnding}.` }}</p>
+        <h2 class="mp-section-title">{{ payouts.title }}</h2>
+        <p class="mb-0">{{ payouts.text }}</p>
       </div>
       <v-btn v-if="missing.length" color="primary" variant="flat" class="text-none" @click="edit">Complete your details</v-btn>
     </v-card>

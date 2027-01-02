@@ -4,10 +4,12 @@
 
 import { localDateKey } from '../utils/localDate.ts'
 import type { PartnerApplication } from './applications.ts'
+import type { Approval } from './approvals.ts'
 import type { AccountStatus, SandboxAccount, TransferStatus } from './accounts.ts'
 import type { AgreementVersion, CompanyDetails, PartnerRole, TeamMember } from './office.ts'
 import type { Campaign } from './referrals.ts'
-import type { CompanyOffice } from './seedKit.ts'
+import type { CompanyOffice, CompanyStanding } from './seedKit.ts'
+import { OTHER_PARTNERS } from './seedsOthers.ts'
 import type { PartnerTheme, ThemeStatus } from './themes.ts'
 
 const DEVELOPER: PartnerRole = {
@@ -25,7 +27,7 @@ const FINANCE: PartnerRole = {
 
 const MB = 1024 * 1024
 
-export function seedOffice(companyId: string, today: Date): CompanyOffice {
+export function seedOffice(companyId: string, today: Date): CompanyOffice & CompanyStanding {
   const ago = (days: number): string => localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days))
   const person = (id: string, name: string, site: string, roles: string[], since: number, seen: number | null, more: Partial<TeamMember> = {}): TeamMember => ({
     id, name, email: `${name.split(' ')[0]!.toLowerCase()}@${site}`, admin: false, roles, status: 'Active', since: ago(since), seen: seen === null ? '' : ago(seen), ...more,
@@ -123,6 +125,7 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
       roles: [],
       documents: [],
       agreement: signed([414, 410, 'Imogen Rye']),
+      wish: { on: ago(4), text: '15% for as long as they stay. Our customers stay for years.' },
       themes: [],
       accounts: [],
       campaigns: [],
@@ -144,7 +147,11 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
       team: [],
       roles: [],
       documents: [],
-      agreement: signed([400, 398, 'Signed on paper']),
+      // Signed when it joined. One of them has terms of its own since.
+      agreement: [
+        ...(companyId === 'hearthside' ? [{ version: 2, issued: ago(90), signedOn: ago(88), signedBy: 'Juno Ashby', terms: { commission: 0.15, months: null } }] : []),
+        { version: 1, issued: joined(companyId, ago(30)), signedOn: joined(companyId, ago(30)), signedBy: 'Signed on paper' },
+      ],
       // One of them has a theme waiting, so Maropost's queue is not only the partners you can sign in as.
       themes: companyId === 'mosswork'
         ? [theme({
@@ -158,27 +165,76 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
   }
 }
 
+/** A day in the year a partner joined, and before `latest`. */
+const joined = (companyId: string, latest: string): string => {
+  const day = `${OTHER_PARTNERS.find((one) => one.id === companyId)?.since}-0${(companyId.length % 8) + 1}-${10 + (companyId.charCodeAt(0) % 18)}`
+  return day < latest ? day : latest
+}
+
 /** The others are paid every month, so what a payout needs is there. One still owes its tax number, for App billing to say so. */
-const other = (companyId: string): CompanyDetails => ({
-  legalName: companyId, website: `https://${companyId}.example`, email: `hello@${companyId}.example`, phone: '',
+const other = (companyId: string, site = `${companyId.replace(/-/g, '')}.example`): CompanyDetails => ({
+  legalName: companyId, website: `https://${site}`, email: `hello@${site}`, phone: '',
   address: '1 Sample Street', city: 'Toronto', country: 'Canada', taxNumber: companyId === 'paper-lantern' ? '' : '000 000 000', bankEnding: '0000',
 })
 
-/** Who asked to become a partner lately. */
+/** Who asked to become a partner lately, each for a person to look at: one would like other terms, one writes from another address, one has a website with another name. */
 export function seedApplications(today: Date): PartnerApplication[] {
   const ago = (days: number): string => localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days))
   return [
     {
       id: 'gable-and-main', types: ['agency'], regions: ['North America'], industries: ['Retail', 'E-commerce'], name: 'Marguerite Oduya', email: 'marguerite@gableandmain.example', business: 'Gable & Main', country: 'United States',
-      address: '410 Alder Street', city: 'Portland, OR 97204', phone: '+1 503 555 0164', website: 'https://gableandmain.example', terms: true, applied: ago(1), status: 'Waiting', note: '',
+      address: '410 Alder Street', city: 'Portland, OR 97204', phone: '+1 503 555 0164', website: 'https://gableandmain.example', terms: false, wish: '10% from the first customer. We bring about ten stores a year.', applied: ago(1), status: 'Waiting', note: '',
     },
     {
-      id: 'parcel-and-pine', types: ['app'], regions: ['Europe'], industries: ['Technology', 'E-commerce'], name: 'Joren Vos', email: 'joren@parcelandpine.example', business: 'Parcel & Pine', country: 'Germany',
+      id: 'parcel-and-pine', types: ['app'], regions: ['Europe'], industries: ['Technology', 'E-commerce'], name: 'Joren Vos', email: 'joren@mailbox.example', business: 'Parcel & Pine', country: 'Germany',
       address: 'Lindenweg 8', city: '10437 Berlin', phone: '', website: 'https://parcelandpine.example', terms: true, applied: ago(4), status: 'Waiting', note: '',
     },
     {
-      id: 'tidewell-consulting', types: ['advisor', 'agency'], regions: ['Asia Pacific'], industries: ['Professional services'], name: 'Keira Tan', email: 'keira@tidewell.example', business: 'Tidewell Consulting', country: 'Australia',
-      address: '27 Wharf Road', city: 'Brisbane QLD 4000', phone: '+61 7 5550 0110', website: 'https://tidewell.example', terms: true, applied: ago(9), status: 'Waiting', note: '',
+      id: 'tidewell-consulting', types: ['advisor', 'agency'], regions: ['Asia Pacific'], industries: ['Professional services'], name: 'Keira Tan', email: 'keira@keiratan.example', business: 'Tidewell Consulting', country: 'Australia',
+      address: '27 Wharf Road', city: 'Brisbane QLD 4000', phone: '+61 7 5550 0110', website: 'https://keiratan.example', terms: true, applied: ago(9), status: 'Waiting', note: '',
+    },
+  ]
+}
+
+/** What takes two people, newest first: one of each kind waits. Askwell Chat could not wait, so it starts frozen, and Stonecrop Studio starts suspended (`seedRecord`). */
+export function seedApprovals(today: Date): Approval[] {
+  const ago = (days: number): string => localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days))
+  return [
+    {
+      id: 'a7', what: 'suspend', companyId: 'fennimoor', appId: '', by: 'odile', on: ago(1), stops: false, urgent: false,
+      why: 'Two merchants were handed a store without the owner’s login.',
+      fix: 'Give both merchants the owner’s login, and tell us how you hand over a store from now on.',
+    },
+    {
+      id: 'a4', what: 'freeze', companyId: 'quillmark', appId: '1043', by: 'odile', on: ago(1), stops: true, urgent: false,
+      why: 'Gift messages from one store came out on another store’s cards. Two stores told us.',
+      fix: 'Keep each store’s messages apart, and tell us how you checked it.',
+    },
+    {
+      id: 'a3', what: 'freeze', companyId: 'ternbridge', appId: '1030', by: 'odile', on: ago(2), stops: true, urgent: true,
+      why: 'The chat showed a shopper somebody else’s orders. One store told us.',
+      fix: 'Show an order only to the shopper who placed it.',
+    },
+    {
+      id: 'a6', what: 'terms', companyId: 'hollowmere', appId: '', terms: { share: 0.12 }, by: 'odile', on: ago(2), stops: false, urgent: false, why: 'It builds a third app for us this spring.', fix: '',
+    },
+    {
+      id: 'a5', what: 'suspend', companyId: 'stonecrop', appId: '', by: 'ansel', on: ago(12), stops: false, urgent: false,
+      why: 'Its page shows stores that another agency built.',
+      fix: 'Take out every store that is not yours.',
+      answer: { as: 'Approved', by: 'odile', on: ago(12), note: '' },
+    },
+    {
+      id: 'a2', what: 'freeze', companyId: 'brindle', appId: '1012', by: 'odile', on: ago(46), stops: false, urgent: false,
+      why: 'Shoppers get no request for a review any more.',
+      fix: 'Send the requests again.',
+      answer: { as: 'Declined', by: 'ansel', on: ago(45), note: 'One store had switched them off itself.' },
+    },
+    {
+      id: 'a1', what: 'freeze', companyId: 'hollowmere', appId: '1026', by: 'ansel', on: ago(81), stops: false, urgent: false,
+      why: 'It told a store to order ten times what it needs.',
+      fix: 'Show how each number was worked out.',
+      answer: { as: 'Withdrawn', by: 'ansel', on: ago(81), note: '' },
     },
   ]
 }

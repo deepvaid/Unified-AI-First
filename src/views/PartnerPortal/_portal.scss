@@ -108,3 +108,14 @@
 .pp-history li:last-child {
   padding-bottom: 0;
 }
+
+/* A table inside a card lines up with the card's own text. */
+.pp-flush-table :deep(th:first-child),
+.pp-flush-table :deep(td:first-child) {
+  padding-inline-start: 0 !important; /* over Vuetify's density padding */
+}
+
+.pp-flush-table :deep(th:last-child),
+.pp-flush-table :deep(td:last-child) {
+  padding-inline-end: 0 !important;
+}

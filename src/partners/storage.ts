@@ -5,6 +5,8 @@
 
 import { TRANSFER_MEANING } from './accounts.ts'
 import type { PartnerApplication } from './applications.ts'
+import type { Approval } from './approvals.ts'
+import { COLLEAGUES } from './approvals.ts'
 import { ACCESS_AREAS, APP_STATUSES } from './apps.ts'
 import type { ProfileStatus } from './profile.ts'
 import type { PartnerTier } from './model.ts'
@@ -36,6 +38,8 @@ export interface PortalBook {
   applications: PartnerApplication[] | null
   /** By partner, the notifications somebody read. */
   read?: Record<string, string[]>
+  /** What one person at Maropost asked for and a second one decides; absent while they are the ones it started with. */
+  approvals?: Approval[]
 }
 
 export const newBook = (): PortalBook => ({ companyId: PARTNER_COMPANIES[0]!.id, changed: {}, tiers: {}, installs: null, agentApproves: false, applications: null })
@@ -66,6 +70,14 @@ const isApp = (app: Loose): boolean =>
   && typeof app.keyVersion === 'number'
   && isObject(app.stores) && Object.values(app.stores).every((months) => Array.isArray(months) && months.every((count) => typeof count === 'number'))
   && isReviews(app.reviews)
+  && (app.status === 'Frozen' ? isFrozen(app.frozen) : app.frozen === undefined)
+  && (app.held === undefined || (isObject(app.held) && Object.values(app.held).every((count) => typeof count === 'number')))
+
+const isWithheld = (value: unknown): boolean =>
+  isObject(value) && isText(value.on) && isText(value.why) && isText(value.fix) && typeof value.stops === 'boolean'
+  && (value.told === undefined || (isObject(value.told) && isText(value.told.on) && isText(value.told.note)))
+const isFrozen = (value: unknown): boolean =>
+  isObject(value) && ['Live', 'Approved'].includes(value.from as string) && isWithheld(value)
 
 const isFields = (value: unknown): boolean =>
   isObject(value)
@@ -95,6 +107,17 @@ const isTheme = (theme: Loose): boolean =>
   && isListOf(theme.versions, (one) => areTexts(one, ['version', 'notes', 'sent']) && isObject(one.file) && isText(one.file.name) && typeof one.file.size === 'number') && (theme.versions as unknown[]).length > 0
   && areEvents(theme.events)
 
+/** Terms of a partner's own, or null for the standard ones. */
+const areTerms = (value: unknown): boolean =>
+  value === null || (isObject(value) && [value.commission, value.share].every((rate) => rate === undefined || (typeof rate === 'number' && rate >= 0 && rate <= 1)) && (value.months === undefined || value.months === null || typeof value.months === 'number'))
+
+/** Where it stands with Maropost: nothing of it while there is nothing to say. */
+const isStanding = ({ suspended, paused, log, wish }: Loose): boolean =>
+  (suspended === undefined || isWithheld(suspended))
+  && (paused === undefined || isListOf(paused, (one) => areTexts(one, ['from', 'until'])))
+  && (log === undefined || isListOf(log, (one) => areTexts(one, ['date', 'note'])))
+  && (wish === undefined || (isObject(wish) && areTexts(wish, ['on', 'text']) && (wish.answer === undefined || (isObject(wish.answer) && areTexts(wish.answer, ['on', 'note'])))))
+
 /** The partner's own company: details, team, papers, themes, accounts and links. */
 const isOffice = (value: Loose): boolean =>
   isListOf(value.themes, isTheme)
@@ -104,17 +127,24 @@ const isOffice = (value: Loose): boolean =>
   && isListOf(value.team, (one) => areTexts(one, ['id', 'name', 'email', 'status', 'since', 'seen']) && isTexts(one.roles) && typeof one.admin === 'boolean')
   && isListOf(value.roles, (one) => areTexts(one, ['id', 'name', 'description']) && isTexts(one.can))
   && isListOf(value.documents, (one) => areTexts(one, ['id', 'name', 'added', 'by']) && typeof one.size === 'number')
-  && isListOf(value.agreement, (one) => areTexts(one, ['issued', 'signedOn', 'signedBy']) && typeof one.version === 'number')
+  && isListOf(value.agreement, (one) => areTexts(one, ['issued', 'signedOn', 'signedBy']) && typeof one.version === 'number' && (one.terms === undefined || areTerms(one.terms)))
 
 const isRecord = (value: unknown): boolean =>
-  isObject(value) && isListOf(value.apps, isApp) && (value.profile === null || isProfile(value.profile)) && isListOf(value.referrals, isReferral) && isEarlier(value.earlier) && isOffice(value)
+  isObject(value) && isListOf(value.apps, isApp) && (value.profile === null || isProfile(value.profile)) && isListOf(value.referrals, isReferral) && isEarlier(value.earlier) && isOffice(value) && isStanding(value)
 
+const isTier = (value: unknown): boolean => (PARTNER_TIERS as readonly unknown[]).includes(value)
+const STAFF = ['you', ...Object.keys(COLLEAGUES)]
 const isApplication = (one: Loose): boolean =>
   areTexts(one, ['id', 'name', 'email', 'business', 'country', 'address', 'city', 'phone', 'website', 'applied', 'note'])
   && ['Waiting', 'Approved', 'Not accepted'].includes(one.status as string)
   && isTexts(one.types) && isTexts(one.regions) && isTexts(one.industries) && (one.answered === undefined || isText(one.answered))
+  && (one.wish === undefined || one.wish === null || isText(one.wish)) && (one.ownTerms === undefined || areTerms(one.ownTerms)) && (one.answeredBy === undefined || [...STAFF, 'agent'].includes(one.answeredBy as string))
 
-const isTier = (value: unknown): boolean => (PARTNER_TIERS as readonly unknown[]).includes(value)
+const isApproval = (one: Loose): boolean =>
+  areTexts(one, ['id', 'companyId', 'appId', 'why', 'fix', 'on']) && ['freeze', 'unfreeze', 'suspend', 'reactivate', 'terms'].includes(one.what as string) && (one.what === 'terms' ? areTerms(one.terms) : one.terms === undefined)
+  && (one.wish === undefined || isText(one.wish)) && (one.version === undefined || typeof one.version === 'number') && (one.was === undefined || (isObject(one.was) && isTier(one.was.tier) && areTerms(one.was.own))) && typeof one.stops === 'boolean' && typeof one.urgent === 'boolean' && STAFF.includes(one.by as string)
+  && (one.answer === undefined || (isObject(one.answer) && ['Approved', 'Declined', 'Withdrawn'].includes(one.answer.as as string) && [...STAFF, 'partner'].includes(one.answer.by as string) && areTexts(one.answer, ['on', 'note'])))
+
 const isEarlier = (value: unknown): boolean => value === undefined || (isObject(value) && typeof value.customers === 'number' && typeof value.monthly === 'number')
 
 /** Whether a kept value can be used. A hand-edited or older one is left alone, and the sample data shows. */
@@ -128,13 +158,21 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
   && (value.changedIn === undefined || (isObject(value.changedIn) && Object.values(value.changedIn).every(isText)))
   && (value.installs === null || (isObject(value.installs) && Object.values(value.installs).every((one) => isObject(one) && isText(one.planId) && isText(one.since))))
   && typeof value.agentApproves === 'boolean'
+  && (value.approvals === undefined || isListOf(value.approvals, isApproval))
   && (value.read === undefined || (isObject(value.read) && Object.values(value.read).every(isTexts)))
   && (value.order === undefined || (isObject(value.order) && Object.values(value.order).every(isTexts)))
 
-/** A kept book as it can be used. A company's record that does not fit is left out, and that company shows as it was at first; everything else somebody did stays. */
+/** A kept book as it can be used. A record, a tier, an application or a request that does not fit is left out, and shows as it was at first; everything else somebody did stays. */
 export function usableBook(value: unknown): PortalBook | null {
   if (isPortalBook(value)) return value
   if (!isObject(value) || !isObject(value.changed)) return null
-  const book = { ...value, changed: Object.fromEntries(Object.entries(value.changed).filter(([, record]) => isRecord(record))) }
-  return isPortalBook(book) ? book : null
+  const fitting = (all: unknown, fits: (one: unknown) => boolean) => (isObject(all) ? Object.fromEntries(Object.entries(all).filter(([, one]) => fits(one))) : {})
+  const those = (all: unknown, fits: (one: Loose) => boolean) => (Array.isArray(all) ? all.filter((one) => isObject(one) && fits(one)) : undefined)
+  const book = {
+    ...value, changed: fitting(value.changed, isRecord), tiers: fitting(value.tiers, isTier),
+    applications: those(value.applications, isApplication) ?? null, approvals: those(value.approvals, isApproval),
+  }
+  // The partner that was open may be one that is not in.
+  const first = { ...book, companyId: PARTNER_COMPANIES[0]!.id }
+  return isPortalBook(book) ? book : isPortalBook(first) ? first : null
 }

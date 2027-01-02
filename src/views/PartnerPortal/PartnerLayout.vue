@@ -12,6 +12,7 @@ import PartnerHelp from './PartnerHelp.vue'
 import PortalFrame from './PortalFrame.vue'
 import { PORTAL_HOME, pageAt, partnerMenu } from '@/partners/menu'
 import { partnerIndex } from '@/partners/search'
+import { yourApps } from '@/partners/suspension'
 import { pageKey } from '@/router/pageKey'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -25,8 +26,22 @@ const menu = computed(() => partnerMenu(portal.company, portal.todayOnly))
 const index = computed(() => (portal.todayOnly ? undefined : partnerIndex(portal.company, network.recordOf(portal.company.id), portal.locked)))
 const feed = computed(() => portal.news.map((one) => ({ id: one.id, title: one.text, time: calendarDay(one.date), read: one.read, to: one.to })))
 const helping = ref(false)
-/** Home's first step says it, and Settings is where it is signed. */
-const TELLS_TO_SIGN = ['PartnerHome', 'PartnerSettings']
+/** The pages something is sent to Maropost from. */
+const SENDS = ['PartnerApps', 'PartnerApp', 'PartnerThemes', 'PartnerTheme', 'PartnerProfile', 'PartnerReferrals', 'PartnerAccounts']
+/** Why nothing can be sent, above the page. Earnings says what a suspension means for money. */
+const line = computed(() => {
+  const { company, suspended } = portal
+  const page = String(route.name)
+  const why = { label: 'See why', to: { name: 'PartnerHome' } }
+  if (suspended && page === 'PartnerEarnings' && portal.statements.some((one) => one.total)) {
+    const stopped = suspended.stops && yourApps(network.recordOf(company.id))
+    return { ...why, text: `${company.name} is suspended. ${stopped ? 'Your apps do not earn meanwhile' : 'You go on earning'}, and payouts wait until you are active again.` }
+  }
+  if (!portal.locked || !SENDS.includes(page)) return null
+  return suspended
+    ? { ...why, text: `${company.name} is suspended. You can still prepare everything, but nothing can be sent to Maropost.` }
+    : { text: 'Sign the partner agreement first. Until then you can look around and prepare, but nothing can be sent to Maropost.', label: 'Read and sign', to: { name: 'PartnerSettings', query: { tab: 'agreement' } } }
+})
 
 // The address alone says which of the two portals this is. A page this partner does not have opens Home.
 function settle() {
@@ -50,14 +65,14 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
       <v-btn v-if="!portal.todayOnly" variant="text" class="text-none pp-help" aria-label="Help" @click="helping = true"><v-icon size="18" aria-hidden="true">circle-help</v-icon><span class="pp-help__word">Help</span></v-btn>
     </template>
     <template v-if="portal.todayOnly" #strip>
-      <MpBanner icon="history" class="pp-strip">
+      <MpBanner icon="history">
         <strong>Today’s portal</strong>, redrawn to compare. It only has what partners have now.
         <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ params: { today: '' }, query: route.query }">See this page in the new portal</v-btn></template>
       </MpBanner>
     </template>
-    <MpAlert v-if="portal.locked && !TELLS_TO_SIGN.includes(String(route.name))" live="off" class="mb-5">
-      Sign the partner agreement first. Until then you can look around and prepare, but nothing can be sent to Maropost.
-      <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ name: 'PartnerSettings', query: { tab: 'agreement' } }">Read and sign</v-btn></template>
+    <MpAlert v-if="line" live="off" class="mb-5">
+      {{ line.text }}
+      <template #actions><v-btn variant="outlined" size="small" class="text-none" :active="false" :to="line.to">{{ line.label }}</v-btn></template>
     </MpAlert>
     <!-- Before the page: Vuetify puts an earlier drawer in front, and Help is asked for over a page's own. -->
     <PartnerHelp :key="portal.company.id" v-model="helping" />
@@ -66,15 +81,6 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
 </template>
 
 <style scoped>
-/* Which portal this is stays in sight down a long page. On a phone it is too tall for that. */
-@media (min-width: 600px) {
-  .pp-strip {
-    position: sticky;
-    inset-block-start: var(--mp-layout-appbarHeight);
-    z-index: var(--mp-zIndex-stickyHeader);
-  }
-}
-
 .pp-help__word {
   margin-inline-start: var(--mp-space-8);
 }

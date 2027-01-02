@@ -3,6 +3,7 @@
 // (MEI-514, MEI-518), previewed as a merchant will see it, with the reviews customers left.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMaySend } from './useMaySend'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -28,6 +29,7 @@ import {
   COUNTRIES, INDUSTRIES, LANGUAGES, MAROPOST_PRODUCTS, PROFILE_SUMMARY_MAX, SERVICES, blankFields, canSubmitProfile, hasNewVersion, newProfile, inDirectory, profileGaps,
   lastAnswer, profileLocked, profileState,
 } from '@/partners/profile'
+import { shownStatus } from '@/partners/suspension'
 import { needsReply } from '@/partners/tasks'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
@@ -36,9 +38,14 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
+const maySend = useMaySend()
 
 const profile = computed(() => portal.profile ?? newProfile())
-const state = computed(() => profileState(profile.value, calendarDay))
+const state = computed(() => {
+  const { status, line } = profileState(profile.value, calendarDay, !!portal.suspended)
+  return { status: shownStatus(status, !!portal.suspended), line }
+})
+const listed = computed(() => inDirectory(profile.value) && !portal.suspended)
 
 const tabs = computed(() => [
   { key: 'profile', label: 'Profile' },
@@ -69,7 +76,7 @@ const PARTS = profileGaps(blankFields()).length
 const waiting = computed(() => hasNewVersion(profile.value) || dirty.value)
 const answer = computed(() => lastAnswer(profile.value))
 const readyText = computed(() => {
-  if (portal.locked) return 'Sign the partner agreement, then you can send it.'
+  if (portal.sendNote) return portal.sendNote
   if (dirty.value) return 'Save it, then send it for approval.'
   return profile.value.status === 'Rejected' ? 'Change it, save it, then send it again.' : 'You can send it for approval.'
 })
@@ -86,6 +93,7 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
 
 const asking = ref(false)
 function send() {
+  if (!maySend()) return
   portal.sendProfile()
   toast.success('Your profile is with Maropost.')
 }
@@ -140,7 +148,7 @@ const LISTS = [
       <template #actions>
         <v-btn v-if="locked" variant="outlined" prepend-icon="undo-2" class="text-none" @click="takeBack">Take back</v-btn>
         <v-btn v-else-if="(hasNewVersion(profile) || dirty) && profile.status !== 'Rejected'" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="dirty || !canSubmitProfile(profile) || portal.locked" @click="asking = true">Send for approval</v-btn>
-        <v-btn v-else-if="inDirectory(profile)" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAgency', params: { slug: slugOf(portal.company.name) } }">See it in the directory</v-btn>
+        <v-btn v-else-if="listed" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAgency', params: { slug: slugOf(portal.company.name) } }">See it in the directory</v-btn>
       </template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Parts of the profile" /></template>
     </MpPageHeader>
@@ -215,7 +223,7 @@ const LISTS = [
     <div v-else class="pp-reviews">
       <MpWidgetCard title="Reviews">
         <PartnerReviews v-model:drafts="replies" :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile">
-          <template v-if="inDirectory(profile)" #action>
+          <template v-if="listed" #action>
             <v-btn variant="outlined" prepend-icon="copy" class="text-none" @click="copyPage">Copy the link to your page</v-btn>
           </template>
         </PartnerReviews>

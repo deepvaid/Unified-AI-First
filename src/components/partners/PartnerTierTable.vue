@@ -13,6 +13,8 @@ const props = defineProps<{
   groups: BenefitGroup[]
   /** The partner's own tier. Absent: nobody's, as for someone who is not a partner yet. */
   tier?: PartnerTier
+  /** What the partner agreed on for itself, by the title of its row: the columns keep what the tiers give. */
+  yours?: Record<string, string>
 }>()
 const { mdAndUp } = useDisplay()
 const picked = ref<PartnerTier>(props.tier ?? 'Select')
@@ -36,7 +38,7 @@ const words = (value: BenefitValue) => (value === true ? 'Yes' : value === false
           <td v-for="one in PARTNER_TIERS" :key="one" :class="{ 'is-own': one === tier }" />
         </tr>
         <tr v-for="row in group.rows" :key="row.title">
-          <th scope="row">{{ row.title }}<span class="tier-table__detail">{{ row.detail }}</span></th>
+          <th scope="row">{{ row.title }}<span class="tier-table__detail">{{ row.detail }}</span><span v-if="yours?.[row.title]" class="tier-table__yours">Yours: {{ yours[row.title] }}</span></th>
           <td v-for="(one, index) in PARTNER_TIERS" :key="one" :class="{ 'is-own': one === tier }">
             <template v-if="typeof row.values[index] === 'boolean'">
               <v-icon size="18" :class="row.values[index] ? 'text-success' : 'tier-table__none'" aria-hidden="true">{{ row.values[index] ? 'check' : 'minus' }}</v-icon>
@@ -55,7 +57,7 @@ const words = (value: BenefitValue) => (value === true ? 'Yes' : value === false
       <h3 class="tier-table__group">{{ group.title }}</h3>
       <dl>
         <div v-for="row in group.rows" :key="row.title">
-          <dt>{{ row.title }}<span class="tier-table__detail">{{ row.detail }}</span></dt>
+          <dt>{{ row.title }}<span class="tier-table__detail">{{ row.detail }}</span><span v-if="yours?.[row.title]" class="tier-table__yours">Yours: {{ yours[row.title] }}</span></dt>
           <dd :class="{ 'tier-table__none': row.values[PARTNER_TIERS.indexOf(picked)] === false }">{{ words(row.values[PARTNER_TIERS.indexOf(picked)]!) }}</dd>
         </div>
       </dl>
@@ -132,6 +134,12 @@ const words = (value: BenefitValue) => (value === true ? 'Yes' : value === false
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-regular);
+}
+
+.tier-table__yours {
+  display: block;
+  margin-top: var(--mp-space-2);
+  font-size: var(--mp-fontSize-13);
 }
 
 .tier-table__none {

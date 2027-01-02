@@ -15,7 +15,7 @@ const closest = (text: string, more: Partial<AppQuery> = {}) => closestApps(made
 
 test('a search in the shop owner’s own words shows the apps that come closest', () => {
   for (const text of ['delivery date', 'pick a delivery date', 'Let customers choose a delivery date!']) assert.equal(closest(text)[0], 'Slotwise Delivery', text)
-  assert.deepEqual(closest('live chat'), ['Askwell Chat'], '"live" is not the end of "delivery"')
+  assert.deepEqual(closest('live chat'), [], '"live" is not the end of "delivery", and the one chat is frozen')
   assert.equal(closest('i need an app to win back customers who left')[0], 'Winback Letters')
   assert.ok(closest('customers order stock at the store').length <= 3)
   assert.ok(!closest('print shipping labels for a day').includes('Packline Labels'), 'approved is not live yet')

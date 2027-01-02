@@ -58,7 +58,7 @@ export interface AgencyQuery {
 export const noChoice = (): Record<DirectoryFilter, string[]> => ({ services: [], products: [], industries: [], countries: [], languages: [], tiers: [] })
 
 export const listedAgencies = (all: readonly AgencyEntry[]): ListedAgency[] =>
-  all.filter(({ profile }) => inDirectory(profile)).map((entry) => ({ ...entry, fields: entry.profile.listed! }))
+  all.filter(({ company, profile }) => inDirectory(profile) && !company.suspended).map((entry) => ({ ...entry, fields: entry.profile.listed! }))
 
 const valuesOf = (agency: ListedAgency, filter: DirectoryFilter): string[] => (filter === 'tiers' ? [agency.company.tier] : agency.fields[filter])
 

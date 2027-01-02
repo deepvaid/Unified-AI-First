@@ -22,7 +22,7 @@ const meta = {
         component: `
 ## Overview
 Where something stands on its way, from top to bottom: an app through its review, a referral on its way to
-becoming a customer. A step is \`done\`, \`current\`, \`todo\`, or \`stopped\` where someone has to act.
+becoming a customer, a request that needs a second person. A step is \`done\`, \`current\`, \`todo\`, or \`stopped\` where someone has to act.
 `,
       },
     },

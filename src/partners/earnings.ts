@@ -69,7 +69,7 @@ export interface Statement {
   apps: number
   commission: number
   total: number
-  /** The day it is paid out, as yyyy-mm-dd. */
+  /** The day it is paid out, as yyyy-mm-dd: its own, or a later one after it was on hold. */
   paidOn: string
   status: PayoutStatus
 }
@@ -80,9 +80,30 @@ export function payoutDay(month: Month): string {
   return localDateKey(new Date(first.getFullYear(), first.getMonth() + 1, PAYOUT_DAY))
 }
 
-/** On hold from the day something it needs is missing; from the start when it was never there. */
-function payoutStatus(paidOn: string, today: Date, details?: CompanyDetails): PayoutStatus {
-  if (details && payoutGaps(details).length && paidOn >= (details.missingSince ?? '')) return 'On hold'
+/** The first payout day from a day on. */
+function payoutDayFrom(day: string): string {
+  const date = parseLocalDateKey(day)
+  return localDateKey(new Date(date.getFullYear(), date.getMonth() + (date.getDate() > PAYOUT_DAY ? 1 : 0), PAYOUT_DAY))
+}
+
+/** When nothing can be paid: from the day something a payout needs is missing, and while the partner is suspended. `until` is '' while that lasts. */
+const holdsOf = ({ details, suspended, paused = [] }: Pick<Earner, 'details' | 'suspended' | 'paused'>): { from: string; until: string }[] => [
+  ...(details && payoutGaps(details).length ? [{ from: details.missingSince ?? '', until: '' }] : []),
+  ...(suspended ? [{ from: suspended.on, until: '' }] : []),
+  ...paused,
+]
+/** When a month goes out: on its own day, or on the first payout day after what held it then. */
+function payoutOf(month: Month, earner: Pick<Earner, 'details' | 'suspended' | 'paused'>): { paidOn: string; held: boolean } {
+  const holds = holdsOf(earner)
+  const from = (paidOn: string): { paidOn: string; held: boolean } => {
+    const hold = holds.find((one) => paidOn >= one.from && (!one.until || paidOn < one.until))
+    return hold?.until ? from(payoutDayFrom(hold.until)) : { paidOn, held: !!hold }
+  }
+  return from(payoutDay(month))
+}
+
+function payoutStatus({ paidOn, held }: ReturnType<typeof payoutOf>, today: Date): PayoutStatus {
+  if (held) return 'On hold'
   const day = localDateKey(today)
   if (day < paidOn) return 'Upcoming'
   const arrives = parseLocalDateKey(paidOn)
@@ -111,9 +132,12 @@ export interface Earner {
   earlier?: Earlier
   /** What a payout needs. */
   details?: CompanyDetails
+  /** Since when it is suspended, and when payouts waited before, for that or for a missing detail. */
+  suspended?: { on: string }
+  paused?: readonly { from: string; until: string }[]
 }
 
-export function statementFor(month: Month, { apps, referrals, earlier, details }: Earner, today: Date, terms: Terms): Statement {
+export function statementFor(month: Month, { apps, referrals, earlier, ...earner }: Earner, today: Date, terms: Terms): Statement {
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
     const stores = storesAt(app, month.ago)
@@ -143,7 +167,7 @@ export function statementFor(month: Month, { apps, referrals, earlier, details }
   const sales = sum(appLines, (line) => line.sales ?? 0)
   const appPart = sum(appLines, (line) => line.earned)
   const commission = sum(referralLines, (line) => line.earned)
-  const paidOn = payoutDay(month)
+  const payout = payoutOf(month, earner)
   return {
     month,
     lines: [...appLines, ...referralLines],
@@ -152,8 +176,8 @@ export function statementFor(month: Month, { apps, referrals, earlier, details }
     apps: appPart,
     commission,
     total: cents(appPart + commission),
-    paidOn,
-    status: payoutStatus(paidOn, today, details),
+    paidOn: payout.paidOn,
+    status: payoutStatus(payout, today),
   }
 }
 
@@ -167,6 +191,12 @@ export const sumOf = (statements: readonly Statement[], part: 'sales' | 'maropos
 
 /** The next payout: the earliest month that has earnings and is not paid out yet. */
 export const nextPayout = (statements: readonly Statement[]): Statement | undefined => statements.find((one) => one.total > 0 && one.status !== 'Sent to bank')
+
+/** What months that are over come to and is not on its way yet; `held`: only what is on hold. The running month is not due. */
+export const dueOf = (statements: readonly Statement[], held = false): number =>
+  sumOf(statements.filter(({ month, status }) => month.ago > 0 && (status === 'On hold' || (!held && status === 'Upcoming'))), 'total')
+/** The next day payouts go out, from a day on. */
+export const nextPayoutDay = (today: string): string => payoutDayFrom(today)
 
 /** What was earned in the calendar year `today` is in. */
 export const earnedThisYear = (statements: readonly Statement[], today: Date): number =>

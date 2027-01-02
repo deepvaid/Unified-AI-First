@@ -5,9 +5,10 @@ import { localDateKey } from '../utils/localDate.ts'
 import type { SandboxAccount } from './accounts.ts'
 import type { AppEvent, PartnerApp } from './apps.ts'
 import type { PartnerReview } from './model.ts'
-import type { AgreementVersion, CompanyDetails, PartnerDocument, PartnerRole, TeamMember } from './office.ts'
+import type { AgreementVersion, CompanyDetails, PartnerDocument, PartnerRole, TeamMember, TermsWish } from './office.ts'
 import type { AgencyProfile, ProfileFields } from './profile.ts'
 import type { Campaign, Earlier, Referral, ReferralStage } from './referrals.ts'
+import type { PartnerEvent, Suspended } from './suspension.ts'
 import type { PartnerTheme } from './themes.ts'
 
 /** What a partner does with Maropost. */
@@ -33,8 +34,20 @@ export interface CompanyOffice {
   agreement: AgreementVersion[]
 }
 
+/** Where it stands with Maropost. Nothing of it while there is nothing to say. */
+export interface CompanyStanding {
+  /** Why it is suspended, while it is (suspension.ts). */
+  suspended?: Suspended
+  /** When it was suspended before: what was due then goes out afterwards. */
+  paused?: { from: string; until: string }[]
+  /** What happened with it as a whole, newest first. */
+  log?: PartnerEvent[]
+  /** The other terms it asked for last. */
+  wish?: TermsWish
+}
+
 /** What the portal keeps for one company. */
-export type CompanyRecord = CompanyWork & CompanyOffice
+export type CompanyRecord = CompanyWork & CompanyOffice & CompanyStanding
 
 export function seedKit(companyId: string, today: Date) {
   const ago = (days: number): string => localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days))

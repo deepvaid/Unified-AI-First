@@ -9,6 +9,7 @@ import PartnerThemeForm from '@/components/partners/PartnerThemeForm.vue'
 import { useNewForm } from '@/composables/useOpenRecord'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
+import { shownStatus } from '@/partners/suspension'
 import type { PartnerTheme, ThemeForm } from '@/partners/themes'
 import { newest } from '@/partners/themes'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -26,7 +27,8 @@ function send(form: ThemeForm) {
 }
 const summary = computed(() => {
   const live = portal.themes.filter((theme) => theme.live).length
-  return portal.themes.length ? `${portal.themes.length} ${portal.themes.length === 1 ? 'theme' : 'themes'} · ${live} in the theme store` : 'The store designs you make for Maropost merchants'
+  const count = `${portal.themes.length} ${portal.themes.length === 1 ? 'theme' : 'themes'}`
+  return portal.themes.length ? (portal.suspended ? count : `${count} · ${live} in the theme store`) : 'The store designs you make for Maropost merchants'
 })
 const inStore = (theme: PartnerTheme) =>
   theme.live ? `${theme.stores.toLocaleString('en-US')} ${theme.stores === 1 ? 'store uses' : 'stores use'} it${theme.live === newest(theme).version ? '' : `, on version ${theme.live}`}` : 'Not in the theme store'
@@ -47,7 +49,7 @@ const inStore = (theme: PartnerTheme) =>
           <div class="mp-card-inset theme__body">
             <div class="d-flex align-center justify-space-between gap-3">
               <h2 class="mp-section-title">{{ theme.name }}</h2>
-              <MpStatusChip :status="theme.status" type="partner" size="sm" />
+              <MpStatusChip :status="shownStatus(theme.status, !!portal.suspended)" type="partner" size="sm" />
             </div>
             <p class="text-body-2 mb-0">{{ theme.summary }}</p>
             <p class="theme__muted mb-0">Version {{ newest(theme).version }} · {{ inStore(theme) }}</p>
@@ -66,7 +68,7 @@ const inStore = (theme: PartnerTheme) =>
       />
     </v-card>
 
-    <PartnerThemeForm v-model="sending" :themes="portal.themes" @send="send" />
+    <PartnerThemeForm v-model="sending" :blocked="portal.sendNote" :themes="portal.themes" @send="send" />
   </div>
 </template>
 
