@@ -47,6 +47,8 @@ function example(start: Partial<WhoFor>, { error = '', essential = false } = {})
 
 /** A contact list, and three customers who are not on it. */
 export const Default = example({ value: 'Business accounts', customers: people(3) })
+/** A price agreed with a company: whoever buys for it, at every location. */
+export const Companies = example({ companies: [{ id: 'co-ta-4004', name: 'Northside Tire & Brake' }] })
 /** Somebody tried to save it with nobody chosen. */
 export const NobodyChosen = example({}, { error: NOBODY_CHOSEN })
 export const Everyone = example({ everyone: true })
