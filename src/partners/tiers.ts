@@ -112,6 +112,9 @@ const lines = (company: PartnerCompany, tier: PartnerTier, keep: (row: TierBenef
 }
 /** What a partner has at a tier. */
 export const benefitsAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== false)
+/** Whether some of it is money, also for a partner that has not earned any yet, and whether that rests on the share of app sales, which is a proposal. */
+export const addsMoney = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === COMMISSION || title === APP_SALES)
+export const addsProposed = (added: readonly BenefitLine[]): boolean => added.some(({ title }) => title === APP_SALES)
 /** What a tier adds to the one below it, or makes better. */
 export const changesAt = (company: PartnerCompany, tier: PartnerTier): BenefitLine[] => lines(company, tier, (row, at) => row.values[at] !== row.values[at - 1])
 
@@ -226,12 +229,19 @@ export function pathsTo(tier: PartnerTier, company: PartnerCompany, record: Comp
     }
   }).sort((a, b) => missingOf(a).length - missingOf(b).length)
 }
+const joined = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '')
+/** What is missing on one way up, as words: "1 more customer". '' when nothing is. What is to have comes before what is to do. */
+export function missingText(path: TierPath): string {
+  const gaps = missingOf(path).map((mark) => mark.gap)
+  const toDo = gaps.filter((gap) => gap.startsWith('to '))
+  return [joined(gaps.filter((gap) => !toDo.includes(gap))), ...toDo].filter(Boolean).join(', and ')
+}
 /** Where a partner stands on the way up, in one sentence: by the kind that has the least missing. */
 export function standing(company: PartnerCompany, record: CompanyRecord): string {
   const next = tierAbove(company.tier)
   if (!next) return 'This is the highest tier.'
-  const gaps = missingOf(pathsTo(next, company, record)[0]!).map((mark) => mark.gap)
-  return gaps.length ? `For ${next} you still need ${gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps[gaps.length - 1]}` : gaps[0]}.` : `You have what ${next} takes. The partner team decides when it looks next.`
+  const missing = missingText(pathsTo(next, company, record)[0]!)
+  return missing ? `For ${next} you still need ${missing}.` : `You have what ${next} takes. The partner team decides when it looks next.`
 }
 /** What a partner is still missing for a tier, as Maropost says it: "1 more customer"; '' when it has all of it. */
 export function missingFor(tier: PartnerTier, company: PartnerCompany, record: CompanyRecord): string {

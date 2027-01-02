@@ -88,9 +88,33 @@ export const bareAddress = (url: string): string => url.replace(/^https?:\/\/(ww
 
 export const appAt = (all: readonly MadeApp[], slug: string): MadeApp | undefined => inAppStore(all).find(({ app }) => appSlug(app) === slug)
 
-/** Up to three others for the foot of an app's page: the same maker's first, then the same category's. */
-export function othersLike(all: readonly MadeApp[], { app, company }: MadeApp): MadeApp[] {
-  const rest = findApps(all, everyApp()).filter((one) => one.app.id !== app.id)
-  const close = (one: MadeApp) => (one.company.id === company.id ? 0 : one.app.category === app.category ? 1 : 2)
-  return rest.filter((one) => close(one) < 2).sort((a, b) => close(a) - close(b)).slice(0, 3)
+/**
+ * Three others for the foot of an app's page, without the ones the store has: the same maker's first, then the same
+ * category's, then what helps with the same thing. Among equals the ones about as widely used come first, so that every app
+ * is suggested somewhere.
+ */
+export function othersLike(all: readonly MadeApp[], { app, company }: MadeApp, have: Record<string, unknown> = {}): MadeApp[] {
+  const list = findApps(all, everyApp())
+  const place = ({ app: { id } }: { app: PartnerApp }) => list.findIndex((one) => one.app.id === id)
+  const here = place({ app })
+  const goal = STORE_GOALS.find(({ categories }) => categories.includes(app.category))
+  const far = (one: MadeApp) => (one.company.id === company.id ? 0 : one.app.category === app.category ? 1 : goal?.categories.includes(one.app.category) ? 2 : 3)
+  return list.filter((one) => one.app.id !== app.id && !(one.app.id in have))
+    .sort((a, b) => far(a) - far(b) || Math.abs(place(a) - here) - Math.abs(place(b) - here))
+    .slice(0, 3)
+}
+
+/** The app store's front: what a merchant wants done, and the categories that do it. Every category is in one. */
+export const STORE_GOALS: { title: string; line: string; categories: string[] }[] = [
+  { title: 'Bring shoppers back', line: 'For people who have already bought from you', categories: ['Reviews and loyalty', 'Marketing'] },
+  { title: 'Make each order better', line: 'Kits, gift notes, and answers about an order', categories: ['Product pages', 'Orders and returns', 'Customer service'] },
+  { title: 'Deliver on time', line: 'Shoppers choose the day, and see where their parcel is', categories: ['Shipping and delivery'] },
+  { title: 'Run the shop', line: 'Know what to reorder, and keep your accounts up to date', categories: ['Inventory', 'Accounting and reporting'] },
+]
+
+/** The most used app on its own, then the others under what they are for. A goal with no app left is not there. */
+export function storeFront(all: readonly MadeApp[]): { most: MadeApp | undefined; goals: { title: string; line: string; apps: MadeApp[] }[] } {
+  const [most, ...rest] = findApps(all, everyApp())
+  const goals = STORE_GOALS.map(({ title, line, categories }) => ({ title, line, apps: rest.filter(({ app }) => categories.includes(app.category)) }))
+  return { most, goals: goals.filter((goal) => goal.apps.length) }
 }

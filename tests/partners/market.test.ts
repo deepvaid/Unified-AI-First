@@ -3,11 +3,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppQuery } from '../../src/partners/appStore.ts'
-import { bareAddress, closestApps, everyApp, findApps } from '../../src/partners/appStore.ts'
+import { STORE_GOALS, bareAddress, closestApps, everyApp, findApps, inAppStore, storeFront } from '../../src/partners/appStore.ts'
+import { APP_CATEGORIES } from '../../src/partners/apps.ts'
 import { DIRECTORY_FILTERS, TIER_NOTE, agencySorts } from '../../src/partners/directory.ts'
 import { PARTNER_TIERS } from '../../src/partners/model.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
-import { mailToAgency, searchBehind } from '../../src/partners/visitor.ts'
+import { listBehind, mailToAgency, searchBehind } from '../../src/partners/visitor.ts'
 
 const TODAY = new Date(2026, 11, 31, 10)
 const made = ALL_PARTNERS.flatMap((company) => seedRecord(company.id, TODAY).apps.map((app) => ({ app, company })))
@@ -36,6 +37,15 @@ test('the closest apps keep to the filters, and to the chosen order when they ar
   assert.deepEqual(closest('stock levels').slice(0, 2), ['Bundlewright', 'Stocktide Forecast'], 'most used first')
 })
 
+test('the front of the store has every live app once, the most used one first', () => {
+  const { most, goals } = storeFront(made)
+  assert.equal(most?.app.name, 'Starling Reviews')
+  const shown = [most, ...goals.flatMap((goal) => goal.apps)].map((one) => one?.app.id)
+  assert.deepEqual([...shown].sort(), inAppStore(made).map(({ app }) => app.id).sort())
+  assert.deepEqual(STORE_GOALS.flatMap((goal) => goal.categories).sort(), [...APP_CATEGORIES].sort(), 'every category is in one goal')
+  assert.deepEqual(storeFront([]), { most: undefined, goals: [] })
+})
+
 test('what a shop owner knows is asked first, and a search changes the name of the first order', () => {
   assert.deepEqual(DIRECTORY_FILTERS.slice(0, 2).map((one) => one.label), ['Service', 'Country'])
   assert.equal(DIRECTORY_FILTERS.at(-1)!.id, 'tiers')
@@ -49,6 +59,8 @@ test('what a shop owner knows is asked first, and a search changes the name of t
 test('a page leads back to the search it was opened from, and to nothing else', () => {
   assert.equal(searchBehind('/agencies?countries=Canada', '/agencies'), '/agencies?countries=Canada')
   assert.equal(searchBehind('/apps?q=delivery', '/apps'), '/apps?q=delivery')
+  for (const back of ['/agencies', '/agencies?sort=name']) assert.ok(listBehind(back, '/agencies'), back)
+  for (const back of ['/agencies/larkfield-digital', '/apps', null, undefined]) assert.ok(!listBehind(back, '/agencies'), String(back))
   for (const back of ['/agencies', '/agencies/larkfield-digital?x=1', '/apps?q=delivery', null, undefined]) assert.equal(searchBehind(back, '/agencies'), undefined, String(back))
 })
 
