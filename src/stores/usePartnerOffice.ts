@@ -17,7 +17,12 @@ export const usePartnerOffice = defineStore('partnerOffice', () => {
 
   const details = computed(() => record.value.details)
   const missing = computed(() => payoutGaps(details.value))
-  const saveDetails = (next: CompanyDetails) => change({ details: withDetails(details.value, next, today()) })
+  /** Payouts that waited for what is added now go out on the next payout day, not on the one they missed. */
+  function saveDetails(next: CompanyDetails) {
+    const saved = withDetails(details.value, next, today())
+    const complete = missing.value.length && !payoutGaps(saved).length
+    change({ details: saved, ...(complete && { paused: [...(record.value.paused ?? []), { from: details.value.missingSince ?? '', until: today() }] }) })
+  }
 
   const team = computed(() => record.value.team)
   const changeMember = (id: string, to: (member: TeamMember) => TeamMember) => change({ team: team.value.map((one) => (one.id === id ? to(one) : one)) })
@@ -52,7 +57,8 @@ export const usePartnerOffice = defineStore('partnerOffice', () => {
   const agreement = computed(() => record.value.agreement)
   const toSign = computed(() => agreementToSign(agreement.value))
   const signed = computed(() => agreementSigned(agreement.value))
-  const sign = (name: string) => change({ agreement: signAgreement(agreement.value, name, today()) })
+  /** Maropost's no to what it asked for goes with the signature. */
+  const sign = (name: string) => change({ agreement: signAgreement(agreement.value, name, today()), ...(record.value.wish?.answer && { wish: undefined }) })
 
   return {
     details, missing, saveDetails, team, invite, setAccess, inviteAgain, removeMember, roles, peopleWith, saveRole, deleteRole, documents, addDocument, removeDocument, agreement, toSign, signed, sign,

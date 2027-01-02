@@ -12,8 +12,11 @@ import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 const route = useRoute()
 const network = usePartnerNetwork()
 
-/** The link has the partner's name; its ID, often shorter, works too. */
-const partner = computed(() => network.companies.find((one) => slugOf(one.name) === route.query.ref) ?? network.companies.find((one) => one.id === route.query.ref))
+/** The link has the partner's name; its ID, often shorter, works too. While a partner is suspended its link is Maropost's own form. */
+const partner = computed(() => {
+  const active = network.companies.filter((one) => !one.suspended)
+  return active.find((one) => slugOf(one.name) === route.query.ref) ?? active.find((one) => one.id === route.query.ref)
+})
 /** The campaign, when it is one of the partner's own; an old or mistyped one still counts for the partner. */
 const via = computed(() => {
   const asked = String(route.query.campaign ?? '')

@@ -3,6 +3,7 @@
 
 import type { PartnerCompany } from './model.ts'
 import { isAgency, isEmail, refersCustomers, sellsApps, siteHost } from './model.ts'
+import type { OwnTerms } from './rates.ts'
 
 /* ── Company details ── */
 
@@ -162,6 +163,8 @@ export interface AgreementVersion {
   /** '' until it is signed. */
   signedOn: string
   signedBy: string
+  /** The partner's own terms; null goes back to the standard ones. A version without them leaves them as they are. */
+  terms?: OwnTerms | null
 }
 
 /** The version waiting for a signature, if any. */
@@ -172,3 +175,44 @@ export const agreementSigned = (versions: readonly AgreementVersion[]): boolean 
 
 export const signAgreement = (versions: readonly AgreementVersion[], name: string, today: string): AgreementVersion[] =>
   name.trim() ? versions.map((one) => (one.signedOn ? one : { ...one, signedOn: today, signedBy: name.trim() })) : [...versions]
+
+/** New terms that wait for its signature. The standard ones are new to who had others, not to who signs for the first time. */
+export function newTerms(versions: readonly AgreementVersion[]): AgreementVersion | undefined {
+  const waiting = agreementToSign(versions)
+  return waiting?.terms || (waiting?.terms === null && agreementSigned(versions)) ? waiting : undefined
+}
+
+const withoutOffer = (versions: readonly AgreementVersion[]): AgreementVersion[] => versions.filter((one) => one.signedOn || one.terms === undefined)
+/** Terms that wait for a signature, taken back: what was signed goes on. A partner that never signed has the standard ones to sign. */
+export const takeOfferBack = (versions: readonly AgreementVersion[], today: string): AgreementVersion[] => (agreementSigned(versions) ? withoutOffer(versions) : offerTerms(versions, null, today))
+/** The number the next version gets. None is used twice, also not one that was replaced or taken back (`used`): who read and ticked a version signs that one. */
+export const nextVersion = (versions: readonly AgreementVersion[], used: readonly number[] = []): number => Math.max(0, ...versions.map((one) => one.version), ...used) + 1
+/** Terms of its own for a partner to read and accept, or null for the standard ones again. They take the place of ones that still wait. */
+export const offerTerms = (versions: readonly AgreementVersion[], terms: OwnTerms | null, today: string, version = nextVersion(versions)): AgreementVersion[] =>
+  [{ version, issued: today, signedOn: '', signedBy: '', terms }, ...withoutOffer(versions)]
+
+/** The terms of its own that count in a month (yyyy-mm): from the one they were accepted in. None while the standard ones do. */
+export const ownTermsIn = (versions: readonly AgreementVersion[], month: string): OwnTerms | null =>
+  versions.find((one) => one.terms !== undefined && one.signedOn && one.signedOn.slice(0, 7) <= month)?.terms ?? null
+
+/** Since when a partner has the terms of its own that count now: the day it signed them. */
+export const ownTermsSince = (versions: readonly AgreementVersion[]): string => {
+  const last = versions.find((one) => one.terms !== undefined && one.signedOn)
+  return last?.terms ? last.signedOn : ''
+}
+/** What became of terms two people gave a partner: signed, still to sign, or neither, and why. */
+export function offerAfter(versions: readonly AgreementVersion[], version = 0): { signed?: string; lost?: 'replaced' | 'taken back' } {
+  const now = versions.find((one) => one.version === version)
+  if (now) return now.signedOn ? { signed: now.signedOn } : {}
+  return { lost: versions.some((one) => one.version > version && one.terms !== undefined) ? 'replaced' : 'taken back' }
+}
+/** What a version is beside its number: "with its own terms". */
+export const versionSays = ({ terms }: AgreementVersion, whose = 'its'): string => (terms === undefined ? '' : terms ? `with ${whose} own terms` : 'with the standard terms')
+
+/** What a partner would like its terms to be, and why. */
+export interface TermsWish {
+  on: string
+  text: string
+  /** Maropost said no. */
+  answer?: { on: string; note: string }
+}

@@ -70,7 +70,7 @@ test('a partner finds each kind of its records, by name or number', () => {
 
 test('Maropost finds every partner’s records, but no draft', () => {
   const all = maropost()
-  assert.deepEqual(lead('quillmark', all, 'Quillmark Labs'), { name: 'PartnerAdminPartners', query: { find: 'Quillmark Labs' } })
+  assert.deepEqual(lead('quillmark', all, 'Quillmark Labs'), { name: 'PartnerAdminPartner', params: { companyId: 'quillmark' } })
   assert.deepEqual(lead('gable and main', all, 'Gable & Main'), { name: 'PartnerAdminPartners', query: { tab: 'applied', open: seedApplications(NOW).find((one) => one.business === 'Gable & Main')!.id } })
   assert.deepEqual(lead('fitline', all, 'Fitline Sizes'), { name: 'PartnerAdminApp', params: { appId: '1046' } })
   assert.equal((lead('fernbank', all, 'Fernbank') as PortalPlace).name, 'PartnerAdminThemes')
@@ -177,10 +177,11 @@ test('what happens in one day is told newest first', () => {
   assert.equal(today(['R-2000-Live', 'R-2000-Submitted'])[0], 'March Fair Tea came through your spring-tasting link', 'the order it happened in, when that is known')
 })
 
-test('a new partner hears of its agreement on the day Maropost says yes', () => {
+test('a new partner that asked for other terms hears of them on the day Maropost says yes, and one that accepted the standard ones has signed', () => {
   const applied = { ...seedApplications(NOW)[0]!, applied: localDateKey(new Date(2026, 10, 2)), status: 'Approved' as const, answered: DAY }
   assert.equal(applicantCompany(applied).tier, 'Select')
-  assert.deepEqual(news('', [], applicantRecord(applied)).map((one) => [one.text, one.date, one.read]), [['Version 1 of the partner agreement waits for your signature', DAY, false]])
+  assert.deepEqual(news('', [], applicantRecord({ ...applied, ownTerms: { commission: 0.1 } })).map((one) => [one.date, one.read]), [[DAY, false]])
+  assert.deepEqual(news('', [], applicantRecord(applied)), [])
 })
 
 test('what was read is kept with the rest, and an older book without it still opens', () => {

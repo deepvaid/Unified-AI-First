@@ -28,6 +28,7 @@ export const detailSamples = {
   PartnerTheme: { params: { themeId: '503' }, expected: 'Fernbank' },
   PartnerAdminApp: { params: { appId: '1045' }, expected: 'Tallyback Returns' },
   PartnerAdminProfile: { params: { companyId: 'hearthside' }, expected: 'Hearthside Digital' },
+  PartnerAdminPartner: { params: { companyId: 'quillmark' }, expected: 'Quillmark Labs' },
   PartnerAppPage: { params: { slug: 'slotwise-delivery' }, expected: 'Slotwise Delivery' },
   PartnerAgency: { params: { slug: 'larkfield-digital' }, expected: 'Larkfield Digital' },
 }

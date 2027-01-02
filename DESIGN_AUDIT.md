@@ -6318,3 +6318,28 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] The current page of every `v-pagination` was a solid block that hid its number: the tint rule in `global.scss` set the border opacity
   on the list, and Vuetify's theme class set it back to 1 on each button. The rule now names the button.
 - [x] `demo:sweep` opens the partner portal's pages again, those of today's portal too: it did not know a parameter without a slash before it.
+
+## The partner portal: two people, reports and own terms — 2027-01-02
+
+- [x] New page at Maropost, Approvals (`/partner-admin/approvals`): freezing an app, suspending a partner, bringing either back and terms of a
+  partner's own all take a second person. The rules are `src/partners/approvals.ts` and `suspension.ts`; decisions 29 to 36 in
+  `docs/partner-portal/decisions.md` say what is still to confirm.
+- [x] New page for each partner (`/partner-admin/partners/:companyId`). Moved there from the rows of Partners: the tier, which is now set in a
+  dialog that says first what it changes, and the button that raises a partner. The row opens the page.
+- [x] Sales by app (Apps, Sales; a live app's page) and by agency (Agency partners), each with a CSV. `src/partners/reports.ts` cuts them out of
+  the statements App billing adds up, and a test holds the two together.
+- [x] A partner's own terms are a version of its agreement. `termsOf(company, own)` is the one place a rate comes from: the tier table, the help
+  chat, Earnings and App billing read the tier's rate before and would have disagreed.
+- [x] Who accepts the standard terms on Become a partner is in at once when its details fit. The tick for the terms is a choice of two now.
+- [x] `MpStatusChip`, type `partner`: Frozen, Stopped, Suspended and the states of a request.
+- [x] `PartnerSayDialog` and `PartnerTermRows` are new (Product/Partners). `PartnerTierTable` takes `yours`, what a partner agreed on for itself.
+- [x] Earnings: an amount on hold no longer names a payout day, and months that waited go out on one day, as one figure on Home.
+- [x] Four reviewers, each finding checked by a second one, then fixed. The ones that mattered: from a form left open in another tab one person
+  could undo what two had decided (`ask` in `usePartnerAdmin` looks at what there is to do); a refused company was in at once under a slightly
+  different name; new terms took the number of the ones they replaced, so a tick set for 15% signed 5%; terms that wait for a signature could not
+  be taken back; a suspended partner could still send what was open. Every action that can come too late says so (`TOO_LATE`) and changes nothing.
+- [x] One part of a kept book that does not fit costs only itself: an application, a request or a tier too, as a record did already.
+- [x] A `watch` on a getter that makes a new array runs on every change of anything: a reason being typed in Approvals, Themes or Submissions
+  was lost when another tab changed something. Watch the values, as `watch([() => a, () => b], …)`.
+- [x] `PartnerFormDrawer` has `#footerStart`, and is the drawer of Approvals, Applied and Themes too: Escape and the X ask before a reason is lost.
+- [ ] Known: nothing proves that who applies owns the address; an email with a link would.

@@ -2,6 +2,7 @@
 // The Maropost accounts a partner builds in, and handing a finished one over to its merchant: the merchant gets an
 // email, signs up, chooses a plan and pays, and then owns it (src/partners/accounts.ts).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useMaySend } from './useMaySend'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -27,6 +28,7 @@ import { matchingRows } from '@/utils/matchingCount'
 
 const toast = useToast()
 const portal = usePartnerPortal()
+const maySend = useMaySend()
 
 const HEADERS = [
   { title: 'Account', key: 'name', minWidth: '200px' },
@@ -75,7 +77,7 @@ function openForm() {
 }
 function create() {
   tried.value = true
-  if (Object.keys(problems.value).length) return
+  if (Object.keys(problems.value).length || !maySend()) return
   tried.value = false
   portal.addAccount(form.value)
   creating.value = false
@@ -98,7 +100,7 @@ watch(handing, (account) => {
 })
 function handOver() {
   emailTried.value = true
-  if (!handing.value || !isEmail(email.value)) return
+  if (!handing.value || !isEmail(email.value) || !maySend()) return
   portal.handOver(handing.value.id, email.value)
   toast.success(`Invitation sent to ${email.value.trim()}.`)
   handing.value = null
@@ -145,9 +147,9 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
         <template #item.actions="{ item }">
           <MpRowActionsMenu v-if="isOwn(item.account)" ariaLabel="Account actions" :itemLabel="item.name">
             <MpMenuItem v-if="item.status === 'Active'" title="Open account" icon="external-link" href="/" target="_blank" />
-            <MpMenuItem v-if="item.status === 'Failed'" title="Try again" icon="rotate-cw" @click="portal.tryAccountAgain(item.id)" />
+            <MpMenuItem v-if="item.status === 'Failed'" title="Try again" icon="rotate-cw" :disabled="portal.locked" @click="portal.tryAccountAgain(item.id)" />
             <MpMenuItem v-if="canTransfer(item.account)" title="Hand over to the merchant" icon="arrow-right-left" :disabled="portal.locked" @click="handing = item.account" />
-            <MpMenuItem v-if="canInviteAgain(item.account)" title="Send the invitation again" icon="mail" @click="again(item.account)" />
+            <MpMenuItem v-if="canInviteAgain(item.account)" title="Send the invitation again" icon="mail" :disabled="portal.locked" @click="again(item.account)" />
             <MpMenuItem v-if="transferring(item.account)" title="Take the invitation back" icon="undo-2" @click="stop(item.account)" />
           </MpRowActionsMenu>
         </template>
@@ -184,9 +186,9 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
         <v-btn variant="text" class="text-none" @click="stop(one)">Take it back</v-btn>
       </template>
       <template v-if="one && isOwn(one)" #footer>
-        <v-btn v-if="one.status === 'Failed'" color="primary" variant="flat" class="text-none" @click="portal.tryAccountAgain(one.id)">Try again</v-btn>
+        <v-btn v-if="one.status === 'Failed'" color="primary" variant="flat" class="text-none" :disabled="portal.locked" @click="portal.tryAccountAgain(one.id)">Try again</v-btn>
         <template v-if="one.status === 'Active'">
-          <v-btn v-if="canInviteAgain(one)" variant="outlined" class="text-none" @click="again(one)">Send it again</v-btn>
+          <v-btn v-if="canInviteAgain(one)" variant="outlined" class="text-none" :disabled="portal.locked" @click="again(one)">Send it again</v-btn>
           <v-btn v-if="canTransfer(one)" variant="outlined" class="text-none" :disabled="portal.locked" @click="handing = one">Hand over to the merchant</v-btn>
           <v-btn color="primary" variant="flat" append-icon="external-link" class="text-none" href="/" target="_blank">Open account</v-btn>
         </template>

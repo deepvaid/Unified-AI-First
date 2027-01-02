@@ -13,6 +13,7 @@ import PartnerThemeForm from '@/components/partners/PartnerThemeForm.vue'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
 import { themeSteps } from '@/partners/steps'
+import { shownStatus } from '@/partners/suspension'
 import type { ThemeForm } from '@/partners/themes'
 import { canSendVersion, newest } from '@/partners/themes'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -26,7 +27,7 @@ const portal = usePartnerPortal()
 
 const theme = computed(() => portal.themeById(String(route.params.themeId)))
 const last = computed(() => (theme.value ? newest(theme.value) : null))
-const steps = computed(() => (theme.value ? themeSteps(theme.value, calendarDay) : []))
+const steps = computed(() => (theme.value ? themeSteps(theme.value, calendarDay, 'partner', !!portal.suspended) : []))
 
 const sending = ref(false)
 function send(form: ThemeForm) {
@@ -67,12 +68,12 @@ function confirm() {
 
   <div v-else class="d-flex flex-column gap-5">
     <MpPageHeader :title="theme.name" :subtitle="theme.summary" :back-to="{ name: 'PartnerThemes' }">
-      <template #title-append><MpStatusChip :status="theme.status" type="partner" /></template>
+      <template #title-append><MpStatusChip :status="shownStatus(theme.status, !!portal.suspended)" type="partner" /></template>
       <template #actions>
         <v-btn v-if="theme.status === 'Submitted'" variant="outlined" class="text-none" @click="asking = 'back'">Take it back</v-btn>
         <v-btn v-if="theme.status === 'Published'" variant="outlined" class="text-none" @click="asking = 'down'">Take out of the store</v-btn>
-        <v-btn v-if="canSendVersion(theme)" :variant="theme.status === 'Approved' || theme.status === 'Unpublished' ? 'outlined' : 'flat'" :color="theme.status === 'Approved' || theme.status === 'Unpublished' ? undefined : 'primary'" prepend-icon="upload" class="text-none" @click="sending = true">Send a new version</v-btn>
-        <v-btn v-if="theme.status === 'Approved' || theme.status === 'Unpublished'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" @click="publish">Put in the theme store</v-btn>
+        <v-btn v-if="canSendVersion(theme)" :variant="theme.status === 'Approved' || theme.status === 'Unpublished' ? 'outlined' : 'flat'" :color="theme.status === 'Approved' || theme.status === 'Unpublished' ? undefined : 'primary'" prepend-icon="upload" class="text-none" :disabled="portal.locked" @click="sending = true">Send a new version</v-btn>
+        <v-btn v-if="theme.status === 'Approved' || theme.status === 'Unpublished'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" :disabled="portal.locked" @click="publish">Put in the theme store</v-btn>
       </template>
     </MpPageHeader>
 
@@ -90,7 +91,7 @@ function confirm() {
                 <span class="theme-notes">{{ version.notes }}</span>
                 <span class="text-caption text-medium-emphasis d-block">{{ version.file.name }}, {{ fileSizeLabel(version.file.size) }}. Sent {{ calendarDay(version.sent) }}</span>
               </span>
-              <MpStatusChip :status="version.version === theme.live ? 'Published' : index === 0 ? theme.status : 'Replaced'" type="partner" size="sm" />
+              <MpStatusChip :status="version.version === theme.live ? shownStatus('Published', !!portal.suspended) : index === 0 ? theme.status : 'Replaced'" type="partner" size="sm" />
             </li>
           </ul>
         </v-card>
@@ -111,7 +112,7 @@ function confirm() {
       </div>
     </div>
 
-    <PartnerThemeForm v-model="sending" :theme="theme" :themes="portal.themes" @send="send" />
+    <PartnerThemeForm v-model="sending" :blocked="portal.sendNote" :theme="theme" :themes="portal.themes" @send="send" />
     <MpConfirmDialog v-model="asked" :title="ASK.title" :message="ASK.message" :confirm-label="ASK.confirm" @confirm="confirm" />
   </div>
 </template>

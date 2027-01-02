@@ -55,7 +55,7 @@ export type CheckState = 'passed' | 'seen' | 'waiting'
 /** Where one check stands: passed by the agent, seen by a person, or waiting for one. */
 export const checkState = (app: PartnerApp, check: AgentCheck): CheckState => {
   if (check.result === 'passed') return 'passed'
-  return app.status === 'Approved' || app.status === 'Live' || app.seen.includes(check.id) ? 'seen' : 'waiting'
+  return ['Approved', 'Live', 'Frozen'].includes(app.status) || app.seen.includes(check.id) ? 'seen' : 'waiting'
 }
 
 export const setSeen = (app: PartnerApp, checkId: string, seen: boolean): PartnerApp =>
@@ -98,7 +98,12 @@ export function suggestedRequests(app: PartnerApp): string[] {
 }
 
 /** The stages Maropost follows, left to right. A draft is the partner's own. */
-export const PIPELINE: AppStatus[] = ['Submitted', 'In review', 'Changes requested', 'Approved', 'Live']
+export const PIPELINE: AppStatus[] = ['Submitted', 'In review', 'Changes requested', 'Approved', 'Frozen', 'Live']
+
+/** With Maropost: on its way through review, or frozen and, says its partner, fixed. */
+export const withMaropost = ({ status, frozen }: PartnerApp): boolean => status === 'Submitted' || status === 'In review' || !!frozen?.told
+/** The day it came. */
+export const cameOn = (app: PartnerApp, today: string): string => app.frozen?.told?.on ?? reviewStart(app, today)
 
 export interface PipelineCard extends MadeApp {
   /** Days it has been at this stage. */
@@ -115,27 +120,26 @@ export function pipeline(all: readonly MadeApp[], today: string): { status: AppS
     const cards = all.filter(({ app }) => app.status === status).map(({ app, company }) => ({
       app,
       company,
-      days: daysBetween(app.events[0]?.date ?? today, today),
-      withUs: status === 'Submitted' || status === 'In review' ? daysBetween(reviewStart(app, today), today) : 0,
+      days: daysBetween(app.frozen?.on ?? app.events[0]?.date ?? today, today),
+      withUs: withMaropost(app) ? daysBetween(cameOn(app, today), today) : 0,
       waiting: agentChecks(app).filter((check) => checkState(app, check) === 'waiting').length,
     }))
     return { status, cards: cards.sort((a, b) => (status === 'Live' ? a.days - b.days : b.days - a.days)) }
   })
 }
 
-/** The day an app was first sent, and the day it was last approved. */
+/** The day an app was first sent, and the day it was first approved. */
 const reviewSpan = (app: PartnerApp): { sent: string; approved: string } | null => {
-  const sent = app.events.filter((event) => event.status === 'Submitted')
-  const approved = app.events.find((event) => event.status === 'Approved')
-  return sent.length && approved ? { sent: sent[sent.length - 1]!.date, approved: approved.date } : null
+  const first = (status: AppStatus) => app.events.filter((event) => event.status === status).pop()?.date
+  const [sent, approved] = [first('Submitted'), first('Approved')]
+  return sent && approved ? { sent, approved } : null
 }
 
-export function reviewFigures(all: readonly MadeApp[], today: string): { withUs: number; longest: number; daysToApprove: number | null } {
-  const withUs = all.filter(({ app }) => app.status === 'Submitted' || app.status === 'In review')
+export function reviewFigures(all: readonly MadeApp[], withUs: readonly MadeApp[], today: string): { withUs: number; longest: number; daysToApprove: number | null } {
   const spans = all.map(({ app }) => reviewSpan(app)).filter((span) => span !== null)
   return {
     withUs: withUs.length,
-    longest: Math.max(0, ...withUs.map(({ app }) => daysBetween(reviewStart(app, today), today))),
+    longest: Math.max(0, ...withUs.map(({ app }) => daysBetween(cameOn(app, today), today))),
     daysToApprove: median(spans.map((span) => daysBetween(span.sent, span.approved))),
   }
 }

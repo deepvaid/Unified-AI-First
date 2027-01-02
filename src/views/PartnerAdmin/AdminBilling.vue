@@ -9,7 +9,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { monthsTo, sumOf } from '@/partners/earnings'
+import { monthsTo, payoutDay, sumOf } from '@/partners/earnings'
 import { payoutGaps } from '@/partners/office'
 import { RATES_NOTE } from '@/partners/rates'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
@@ -25,12 +25,15 @@ const months = monthsTo(network.now).reverse()
 const month = ref(months[0]!.key)
 const rows = computed(() => admin.accounts.map(({ company, statements }) => {
   const statement = statements.find((one) => one.month.key === month.value)!
-  return { id: company.id, company, held: statement.status === 'On hold' ? payoutGaps(network.recordOf(company.id).details).join(', ') : '', ...statement }
+  const why = [company.suspended && 'suspended', ...payoutGaps(network.recordOf(company.id).details).map((part) => `no ${part}`)].filter(Boolean).join(', ')
+  const late = statement.paidOn !== payoutDay(statement.month) && `${statement.status === 'Sent to bank' ? 'Went' : 'Goes'} out on ${calendarDay(statement.paidOn)}`
+  const held = statement.status === 'On hold'
+  return { id: company.id, company, held, note: held ? `On hold: ${why}` : late || (network.ownIn(company.id, month.value) ? 'Own terms' : ''), late: !held && !!late, ...statement }
 })
   .filter((row) => row.total > 0).sort((a, b) => b.total - a.total))
 const sum = (part: Parameters<typeof sumOf>[1]) => sumOf(rows.value, part)
-/** Whose payout tells when the month's go out: one that is not on hold. */
-const first = computed(() => rows.value.find((row) => !row.held) ?? rows.value[0])
+/** Whose payout tells when the month's go out: one that was never on hold. */
+const first = computed(() => rows.value.find((row) => !row.held && !row.late) ?? rows.value[0])
 
 const HEADERS = [
   { title: 'Partner', key: 'partner', sortable: false, minWidth: '200px' },
@@ -51,13 +54,18 @@ function download() {
     { title: 'App revenue', value: (row) => row.apps.toFixed(2) },
     { title: 'Commission', value: (row) => row.commission.toFixed(2) },
     { title: 'To pay out', value: (row) => row.total.toFixed(2) },
+    { title: 'Payout', value: 'status' },
+    { title: 'Paid on', value: (row) => (row.held ? '' : row.paidOn) },
+    { title: 'Why it waits', value: (row) => (row.held || row.late ? row.note : '') },
   ])
 }
+/** What does not go out on the day that is named: on hold, or later after it was. */
+const later = computed(() => sumOf(rows.value.filter((row) => row.held || row.late), 'total'))
 const figures = computed(() => [
   { label: 'Stores paid for apps', icon: 'receipt', value: formatCurrency(sum('sales')) },
   { label: 'Our share', icon: 'piggy-bank', value: formatCurrency(sum('maropostShare')) },
   { label: 'Commission', icon: 'handshake', value: formatCurrency(sum('commission')), subStat: 'On referred customers' },
-  { label: 'To pay out', icon: 'landmark', value: formatCurrency(sum('total')), subStat: first.value ? `On ${calendarDay(first.value.paidOn)}` : undefined },
+  { label: 'To pay out', icon: 'landmark', value: formatCurrency(sum('total')), subStat: first.value && `On ${calendarDay(first.value.paidOn)}${later.value ? `, except ${formatCurrency(later.value)}` : ''}` },
 ])
 </script>
 
@@ -87,8 +95,8 @@ const figures = computed(() => [
           <div class="d-flex align-center gap-3">
             <PartnerMark :look="item.company.look" size="sm" />
             <div>
-              <span class="font-weight-medium">{{ item.company.name }}</span>
-              <div v-if="item.held" class="is-late text-caption">On hold: no {{ item.held }}</div>
+              <RouterLink :to="{ name: 'PartnerAdminPartner', params: { companyId: item.id } }" class="mp-link">{{ item.company.name }}</RouterLink>
+              <div v-if="item.note" class="text-caption" :class="item.held ? 'is-late' : 'text-medium-emphasis'">{{ item.note }}</div>
             </div>
           </div>
         </template>

@@ -10,12 +10,12 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
-import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useFindInList, useOpenRecord } from '@/composables/useOpenRecord'
 import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { commissionOf } from '@/partners/earnings'
-import { commissionText, termsOf } from '@/partners/rates'
+import { commissionText } from '@/partners/rates'
 import { NEXT_STAGES, daysToWin } from '@/partners/maropost'
 import type { ReferralStage } from '@/partners/referrals'
 import { LINK, isCustomer, stageDate } from '@/partners/referrals'
@@ -75,16 +75,23 @@ const HEADERS = [
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const { chosen: senders, kept, toolbar, clear } = useQuickFilter('Sent by', rows, (row) => [row.partner])
+useFindInList((name) => {
+  clear()
+  search.value = name
+})
 const shown = computed(() => matchingRows(kept.value, [...HEADERS, { key: 'website' }], search.value))
 
 /* ── One submission: `?open=` ── */
 const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => network.referrals.find(({ referral }) => referral.id === id))
 
+/** What its partner earns now. */
+const termsOfSender = computed(() => network.termsIn(one.value!.company.id)(network.today().slice(0, 7)))
+
 /** Winning a customer asks what it pays first. */
 const winning = ref(false)
 const monthly = ref<number | null>(null)
 const price = ref<{ $el: HTMLElement; focus: () => void } | null>(null)
-watch(() => [opened.value?.referral.id, opened.value?.referral.stage], () => {
+watch([() => opened.value?.referral.id, () => opened.value?.referral.stage], () => {
   winning.value = false
   monthly.value = null
 })
@@ -143,18 +150,19 @@ async function move(stage: ReferralStage) {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :title="one?.referral.company ?? ''" :subtitle="one ? `${one.referral.id} · Sent by ${one.company.name}` : ''">
+    <MpDrawerWrapper v-model="drawer" :title="one?.referral.company ?? ''" :subtitle="one?.referral.id ?? ''">
       <template v-if="one">
         <PartnerSteps :steps="referralSteps(one.referral, calendarDay)" />
         <v-divider />
         <dl class="mp-label-value mp-label-value--inline">
+          <div><dt>Sent by</dt><dd><RouterLink :to="{ name: 'PartnerAdminPartner', params: { companyId: one.company.id } }" class="mp-link">{{ one.company.name }}</RouterLink></dd></div>
           <div><dt>Website</dt><dd>{{ one.referral.website }}</dd></div>
           <div><dt>Interested in</dt><dd>{{ one.referral.products.join(', ') || 'Not said yet' }}</dd></div>
           <div><dt>Contact</dt><dd>{{ one.referral.contact }}<br>{{ one.referral.email }}</dd></div>
           <div><dt>Came from</dt><dd>{{ !one.referral.via ? 'The partner' : one.referral.via === LINK ? LINK : `Campaign ${one.referral.via}` }}</dd></div>
           <div v-if="one.referral.note"><dt>{{ one.referral.via ? 'What it said' : 'Partner’s note' }}</dt><dd>{{ one.referral.note }}</dd></div>
           <div v-if="isCustomer(one.referral)"><dt>Pays</dt><dd>{{ formatCurrency(one.referral.monthly) }} a month</dd></div>
-          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOf(one.company), network.today())) }} a month. {{ one.company.tier }}: {{ commissionText(termsOf(one.company)) }}</dd></div>
+          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOfSender, network.today())) }} a month. {{ network.ownIn(one.company.id)?.commission === undefined ? one.company.tier : 'Own terms' }}: {{ commissionText(termsOfSender) }}</dd></div>
         </dl>
         <v-text-field v-if="winning" ref="price" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint @keydown.enter="Number(monthly) > 0 && move('Won')" />
       </template>

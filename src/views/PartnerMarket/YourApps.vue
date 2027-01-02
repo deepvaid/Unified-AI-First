@@ -7,6 +7,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerInstallDialog from '@/components/partners/PartnerInstallDialog.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
@@ -15,17 +16,25 @@ import type { PartnerApp } from '@/partners/apps'
 import { appSlug, priceText } from '@/partners/apps'
 import { VISITOR, planOf } from '@/partners/visitor'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
+import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { calendarDay } from '@/utils/displayDate'
 import { formatCurrency } from '@/utils/formatCurrency'
 
 const router = useRouter()
 const toast = useToast()
 const market = usePartnerMarket()
+const network = usePartnerNetwork()
 setPageTitle('Your apps')
 
 const rows = computed(() => market.installed.map(({ app, company }) => {
   const install = market.installs[app.id]!
-  return { app, company, install, plan: planOf(app, install) }
+  return {
+    app, company, install, plan: planOf(app, install),
+    /** In the app store, so it has a page to open. */
+    inStore: !app.frozen && !company.suspended,
+    /** Maropost stopped everything its maker has in stores. An app stopped by itself says what has to happen to it. */
+    stoppedOn: app.held && !app.frozen?.stops ? network.recordOf(company.id).suspended?.on : undefined,
+  }
 }).sort((a, b) => a.app.name.localeCompare(b.app.name)))
 
 const changing = ref<PartnerApp | null>(null)
@@ -38,6 +47,8 @@ function change(planId: string) {
 }
 
 const removing = ref<PartnerApp | null>(null)
+/** It has left the app store since. */
+const gone = computed(() => rows.value.some(({ app, inStore }) => app.id === removing.value?.id && !inStore))
 const removeOpen = computed({ get: () => !!removing.value, set: (open) => { if (!open) removing.value = null } })
 function remove() {
   if (!removing.value) return
@@ -59,20 +70,24 @@ function remove() {
 
     <v-card v-else flat border rounded="lg">
       <ul class="your-apps__list">
-        <li v-for="{ app, company, install, plan } in rows" :key="app.id" class="your-apps__one">
+        <li v-for="{ app, company, install, plan, inStore, stoppedOn } in rows" :key="app.id" class="your-apps__one">
           <PartnerMark :look="app.look" />
           <div class="your-apps__body">
-            <RouterLink :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }" class="mp-link">{{ app.name }}</RouterLink>
+            <RouterLink v-if="inStore" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }" class="mp-link">{{ app.name }}</RouterLink>
+            <span v-else class="font-weight-medium">{{ app.name }}<MpStatusChip v-if="app.held" status="Stopped" type="partner" size="sm" class="ms-2" /></span>
             <div class="your-apps__muted">By {{ company.name }}. Installed {{ calendarDay(install.since) }}</div>
+            <p v-if="app.frozen?.stops" class="your-apps__says">Maropost stopped it on {{ calendarDay(app.frozen.on) }}. It works again once {{ company.name }} has fixed it. Questions? <a :href="`mailto:${app.supportEmail}`" class="mp-link">{{ app.supportEmail }}</a></p>
+            <p v-else-if="stoppedOn" class="your-apps__says">Maropost stopped it on {{ calendarDay(stoppedOn) }}, and it may come back. Questions? <a :href="`mailto:${app.supportEmail}`" class="mp-link">{{ app.supportEmail }}</a></p>
+            <p v-else-if="!inStore" class="your-apps__says">It still works. It is out of the app store for now, so other stores cannot add it.</p>
           </div>
           <div class="your-apps__plan">
-            <div class="font-weight-medium">{{ priceText(plan?.price ?? 0) }}</div>
-            <div v-if="plan && plan.name !== priceText(plan.price)" class="your-apps__muted">{{ plan.name }}</div>
+            <div class="font-weight-medium">{{ app.held ? 'Not charged' : priceText(plan?.price ?? 0) }}</div>
+            <div v-if="plan && (app.held || plan.name !== priceText(plan.price))" class="your-apps__muted">{{ plan.name }}</div>
           </div>
           <MpRowActionsMenu ariaLabel="App actions" :itemLabel="app.name">
-            <MpMenuItem v-if="app.plans.length > 1" title="Change plan" icon="arrow-left-right" @click="changing = app" />
-            <MpMenuItem title="Open its page" icon="arrow-right" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }" />
-            <v-divider class="my-1" />
+            <MpMenuItem v-if="app.plans.length > 1 && !app.held" title="Change plan" icon="arrow-left-right" @click="changing = app" />
+            <MpMenuItem v-if="inStore" title="Open its page" icon="arrow-right" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }" />
+            <v-divider v-if="inStore || (app.plans.length > 1 && !app.held)" class="my-1" />
             <MpMenuItem title="Remove" icon="trash-2" danger @click="removing = app" />
           </MpRowActionsMenu>
         </li>
@@ -90,7 +105,7 @@ function remove() {
     <MpConfirmDialog
       v-model="removeOpen"
       :title="`Remove ${removing?.name}?`"
-      :message="`It stops working on ${VISITOR.store} at once, and is no longer on your bill.`"
+      :message="removing?.held ? 'It is stopped now. Once removed, it does not come back by itself.' : `It stops working on ${VISITOR.store} at once, and is no longer on your bill.${gone ? ' It is out of the app store for now, so you cannot add it again until it is back.' : ''}`"
       confirm-label="Remove app"
       danger
       @confirm="remove"
@@ -152,6 +167,10 @@ function remove() {
 .your-apps__muted {
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);
+}
+
+.your-apps__says {
+  margin: var(--mp-space-4) 0 0;
 }
 
 .your-apps__total {

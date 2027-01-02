@@ -29,3 +29,6 @@ export const Default: Story = {}
 
 /** The next number is proposed, and what is new has to be said. */
 export const NewVersion: Story = { args: { theme: seedRecord('quillmark', new Date()).themes[0]! } }
+
+/** Open when the partner was suspended: it says why it cannot be sent, and keeps what was typed. */
+export const CannotBeSent: Story = { args: { blocked: 'You can send it once you are active again.' } }

@@ -126,13 +126,14 @@ export const inDirectory = (profile: AgencyProfile): boolean => !!profile.listed
 /** The form holds something the directory does not show. */
 export const hasNewVersion = (profile: AgencyProfile): boolean => !profile.listed || !same(profile.fields, profile.listed)
 
-/** The status to show, and what it means for the directory. A listed profile with a newer draft is still published. */
-export function profileState(profile: AgencyProfile, day: (key: string) => string): { status: ProfileStatus; line: string } {
+/** The status to show, and what it means for the directory. A listed profile with a newer draft is still published. Of a
+ *  suspended agency the directory shows nothing, so the line does not speak of it. */
+export function profileState(profile: AgencyProfile, day: (key: string) => string, suspended = false): { status: ProfileStatus; line: string } {
   const { status, listedOn } = profile
   const shown = inDirectory(profile)
-  const older = shown ? `. The directory still shows the version from ${day(listedOn)}` : ''
+  const older = shown && !suspended ? `. The directory still shows the version from ${day(listedOn)}` : ''
   switch (status) {
-    case 'Published': return shown ? { status, line: `In the partner directory. Last approved ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the partner directory for now' }
+    case 'Published': return shown ? { status, line: `${suspended ? '' : 'In the partner directory. '}Last approved ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the partner directory for now' }
     case 'Draft': return shown ? { status: 'Published', line: 'You have changes that are not in the directory yet' } : { status, line: 'Only you can see it. Send it for approval to join the partner directory' }
     case 'Pending approval': return { status, line: `Maropost is reading it${older}` }
     case 'Changes requested': return { status, line: `Maropost asked for changes${older}` }

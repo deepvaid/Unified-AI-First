@@ -32,6 +32,8 @@ export interface PartnerCompany {
   /** The year it joined. */
   since: number
   look: PartnerLook
+  /** Maropost suspended it: merchants see nothing of it, and it sends nothing (suspension.ts). */
+  suspended?: boolean
 }
 
 /** The note on a step the partner took back: its own doing, whatever status that leaves. Both sides read it. */
