@@ -1,16 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
-import { constrain } from '@/stories/decorators'
+import { constrain, surfaceFrame } from '@/stories/decorators'
 import PartnerReferralLinks from './PartnerReferralLinks.vue'
 
 const meta = {
   title: 'Product/Partners/PartnerReferralLinks',
   component: PartnerReferralLinks,
   tags: ['autodocs'],
-  decorators: [constrain('wide')],
+  decorators: [() => ({ template: '<div style="display: grid; gap: var(--mp-space-28); padding: var(--mp-space-28) var(--mp-space-32);"><story /></div>' }), surfaceFrame(), constrain('wide')],
   args: {
     code: 'quillmark-labs',
     campaigns: [{ name: 'autumn-webinar', created: '2026-10-18', referrals: 2 }, { name: 'delivery-guide', created: '2026-06-13', referrals: 0 }],
-    earns: 'When they sign, you earn 20% of what they pay, every month.',
   },
   parameters: {
     docs: {
@@ -18,7 +17,7 @@ const meta = {
         component: `
 ## Overview
 The link a partner shares: whoever fills in the form behind it counts as the partner's referral. A link of its own for each
-campaign shows which of them brings referrals.
+campaign shows which of them brings referrals. Its two parts stand in the grid of the card around them.
 `,
       },
     },
