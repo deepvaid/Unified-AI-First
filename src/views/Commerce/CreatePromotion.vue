@@ -23,6 +23,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { usePlgStore } from '@/stores/usePlg'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { localDateKey } from '@/utils/localDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,7 +68,7 @@ const mechanism = ref<PromotionMechanism>('Code')
 const code = ref('')
 const discountType = ref<PromotionDiscountType>('Percentage')
 const value = ref<number>(15)
-const startDate = ref(new Date().toISOString().split('T')[0]!)
+const startDate = ref(localDateKey(new Date()))
 const endDate = ref('')
 const status = ref<PromotionStatus>('Active')
 const salesChannels = ref<string[]>([])

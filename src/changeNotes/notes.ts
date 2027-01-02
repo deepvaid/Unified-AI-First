@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'made-today-dated-today',
+    date: '2027-01-02',
+    title: 'What you make today is dated today',
+    body: 'New orders, contacts, journeys, images and other records took their date from UTC: yesterday just after midnight in India, tomorrow on an evening in New York. They now have the date where you are. Da Vinci’s “the same as last time” means the order you just made, and a coupon works at the register until its last day is over.',
+    area: 'Platform',
+  },
+  {
     id: 'dashboard-widget-cases',
     date: '2027-01-02',
     title: 'More widgets, and more to do with each one',

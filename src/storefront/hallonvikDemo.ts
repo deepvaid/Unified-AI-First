@@ -765,6 +765,7 @@ const TRADE_APPLICANTS: Record<'grocer' | 'convenience' | 'cinema' | 'shop' | 'i
   },
 }
 
+/** "YYYY-MM-DD" less `days`, counted in UTC from the day's own numbers, so no time zone moves it. */
 function daysBefore(today: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = today.slice(0, 10).split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10)

@@ -13,6 +13,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { localDateKey } from '@/utils/localDate'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
@@ -135,7 +136,7 @@ function insertPlaceholder(field: 'text' | 'headline' | 'label', token: string) 
 }
 
 /* ── Promotion: POS coupons, so what prints can be redeemed at the register ── */
-const today = new Date().toISOString().slice(0, 10)
+const today = localDateKey(new Date())
 const CUSTOM_CODE = '__custom'
 const posCoupons = computed(() =>
   commerce.promotions.filter((p) =>

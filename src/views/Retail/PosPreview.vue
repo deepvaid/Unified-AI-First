@@ -14,6 +14,7 @@ import { useRefundsStore } from '@/stores/useRefunds'
 import { moneyGoes, orderTotal, surchargeLabel, taxRows } from '@/commerce/registerSales'
 import { useElementSize } from '@/composables/useElementSize'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { localDateKey, parseLocalDateKey } from '@/utils/localDate'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import ReceiptPaper from '@/components/retail/ReceiptPaper.vue'
@@ -869,7 +870,7 @@ function openDiscountDialog() {
 }
 
 function applyCouponCode(): boolean {
-  const result = validateCoupon(couponInput.value, commerce.promotions, new Date().toISOString().slice(0, 10), posCountry.value)
+  const result = validateCoupon(couponInput.value, commerce.promotions, localDateKey(new Date()), posCountry.value)
   if (!result.ok) {
     couponError.value = result.reason
     return false
@@ -1598,7 +1599,7 @@ function resumeParked(p: ParkedSale) {
   const { sale, changes } = checkAgain(parked.sale, {
     price: (sku) => commerce.priceFor(sku, store.activeChannelId) ?? undefined,
     onHand: onHandHere,
-    coupon: (code) => validateCoupon(code, commerce.promotions, new Date().toISOString().slice(0, 10), posCountry.value),
+    coupon: (code) => validateCoupon(code, commerce.promotions, localDateKey(new Date()), posCountry.value),
     money: fmt,
   }, parked.short)
   register.desk.open = sale
@@ -1887,7 +1888,7 @@ const selectedCustomerTxns = computed(() =>
 )
 
 function memberSince(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  return parseLocalDateKey(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 }
 
 function attachCustomerToSale(c: PosCustomerView) {

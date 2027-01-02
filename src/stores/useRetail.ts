@@ -196,7 +196,7 @@ export const useRetailStore = defineStore('retail', () => {
     }
   }, { deep: true })
 
-  const today = () => new Date().toISOString().slice(0, 10)
+  const today = () => localDateKey(new Date())
   const allReceiptTemplates = computed(() => [...RECEIPT_LIBRARY, ...receiptTemplates.value])
 
   function receiptTemplate(id: string): ReceiptTemplate | undefined {

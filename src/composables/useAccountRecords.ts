@@ -11,7 +11,8 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 
-const placedAt = (order: Order) => order.placedAt ?? order.pos?.rungAt ?? order.date
+/** What "newest first" goes by: the local day, all that a sample order has, then the moment. That is in UTC, so it does not sort beside a day on its own. */
+const placedAt = (order: Order) => `${order.date} ${order.placedAt ?? order.pos?.rungAt ?? ''}`
 
 export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
   const plg = usePlgStore()

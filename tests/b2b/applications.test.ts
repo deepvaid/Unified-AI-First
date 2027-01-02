@@ -8,6 +8,7 @@ import {
 import type { ApplicationInput, SavedApplication, TradeApplication } from '../../src/b2b/applications.ts'
 import { DEFAULT_TRADE_SETTINGS, copySettings, isTradeSettings } from '../../src/b2b/settings.ts'
 import type { TradeSettings } from '../../src/b2b/settings.ts'
+import { PLACES, beIn } from '../support/places.ts'
 
 const STORE = 'vitaheal-demo'
 const MERCHANT = 'Maja Lindqvist'
@@ -320,6 +321,18 @@ test('the re-apply policy decides when someone turned down may apply again', () 
   assert.equal(canReapply(rejected, policy('staff'), '2030-01-01'), false)
   assert.equal(applyProblem([rejected], policy('staff'), STORE, 'marcus.reed@example.com', '2030-01-01'), 'Your last application was closed. Contact the store to have it looked at again.')
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: an application sent now came in today, and one turned down now may be sent again today`, (t) => {
+    beIn(t, there)
+    const pending = applied('ta-1', {}, STORE, there.at)
+    assert.equal(daysWaiting(pending, there.today), 0)
+    const rejected = reject(pending, { reason: 'Incomplete application', shareReason: true }, MERCHANT, there.at)
+    const atOnce = { enabled: true, reapply: { when: 'now' as const, days: 0 } }
+    assert.equal(reapplyFrom(rejected, atOnce), there.today)
+    assert.equal(applyProblem([rejected], atOnce, STORE, 'marcus.reed@example.com', there.today), null)
+  })
+}
 
 test('whoever withdrew may apply again at once; a revoked buyer waits like a rejected one; an open or approved one has no need', () => {
   const pending = applied()

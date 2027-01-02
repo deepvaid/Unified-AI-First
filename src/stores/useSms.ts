@@ -242,7 +242,7 @@ export const useSmsStore = defineStore('sms', () => {
       ...input,
       id,
       sends: 0,
-      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: localDateKey(new Date()),
     })
     return id
   }
@@ -251,7 +251,7 @@ export const useSmsStore = defineStore('sms', () => {
     const flow = transactionalEmails.value.find(f => f.id === id)
     if (!flow) return
     Object.assign(flow, input)
-    flow.updatedAt = new Date().toISOString().slice(0, 10)
+    flow.updatedAt = localDateKey(new Date())
   }
 
   function getTransactionalEmail(id: number): TransactionalEmail | undefined {
@@ -267,7 +267,7 @@ export const useSmsStore = defineStore('sms', () => {
       id: nextId(transactionalEmails.value),
       name: `${original.name} (Copy)`,
       sends: 0,
-      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: localDateKey(new Date()),
     })
   }
 
