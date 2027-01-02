@@ -71,7 +71,7 @@ const audience = computed(() => keptAudience(who.value))
 const { planName, customersByName } = useCommercePlan(accountId)
 const waiting = computed(() => waitingOnPlan(audience.value, customersByName.value))
 const chosen = computed(() => products.value.filter((product) => inRule({ productIds: productIds.value, collections: collections.value }, product)))
-const nobody = computed(() => (who.value.everyone || (!audience.value.audienceValue && !audience.value.customers.length) ? 'Choose who it is for. For everyone, no rule is needed.' : ''))
+const nobody = computed(() => (who.value.everyone || (!audience.value.audienceValue && !audience.value.companies.length && !audience.value.customers.length) ? 'Choose who it is for. For everyone, no rule is needed.' : ''))
 const tried = ref(false)
 const problems = computed(() => (tried.value ? { ...accessProblems({ title: title.value, mode: mode.value, productIds: productIds.value, collections: collections.value }, nobody.value), ...(store.value ? {} : { store: 'Choose a store.' }) } : {}) as Partial<Record<'title' | 'products' | 'who' | 'store', string>>)
 
@@ -133,7 +133,7 @@ async function save(status: AccessRule['status']) {
 
         <v-card id="access-who" flat border rounded="lg" class="pa__card">
           <MpFormSection :heading-level="2" title="Who it is for" required />
-          <WhoForChooser v-model="who" :account-id="accountId" what="this" :everyone="false" :error="problems.who" />
+          <WhoForChooser v-model="who" :account-id="accountId" what="this" :store="storeId ?? ''" :everyone="false" :error="problems.who" />
         </v-card>
 
         <v-card flat border rounded="lg" class="pa__card">

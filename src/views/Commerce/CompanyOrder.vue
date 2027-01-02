@@ -20,6 +20,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import { minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from '@/b2b/ordering'
 import { localMinuteKey, priceListsFor, termsOf } from '@/b2b/pricing'
 import { visibleTo } from '@/b2b/productAccess'
+import { companyKeys } from '@/b2b/whoFor'
 import { startOf } from '@/b2b/quantity'
 import { addStaffLine, lineKeyOf, orderersOf, payableBy, payChoices, priceRecord, staffOrderGaps, staffPrice, totalOf } from '@/b2b/staffOrder'
 import { atPricesWithoutTax, exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxAmount, taxLine, taxName } from '@/b2b/tax'
@@ -138,13 +139,13 @@ const left = computed(() => {
 })
 const sold = computed(() => {
   // Staff sell a company what it sees in the store.
-  const all = company.value ? visibleTo(catalogFor(commerce.products, company.value.channelId, true), trade.accessFor(company.value.channelId), { email: buyer.value?.email, group: company.value.customerGroup }, customersByNameIn(accountId.value)) : []
+  const all = company.value ? visibleTo(catalogFor(commerce.products, company.value.channelId, true), trade.accessFor(company.value.channelId), { email: buyer.value?.email, group: company.value.customerGroup, companies: companyKeys(company.value) }, customersByNameIn(accountId.value)) : []
   return left.value ? all.map((product) => atPricesWithoutTax(product, left.value!.ratePct, currency.value)) : all
 })
 const sellable = computed(() => quickOrderRows(sold.value).map((row) => ({ ...row, title: [row.name, row.variantTitle].filter(Boolean).join(', ') })))
 const rowOf = (line: Pick<StaffLine, 'productId' | 'variantId'>) => sellable.value.find(({ key }) => key === lineKeyOf(line))
 const fitting = computed(() => (channel.value && company.value
-  ? priceListsFor(extras.pricingConfigurations, { id: channel.value.id, name: channel.value.name }, { email: buyer.value?.email, group: company.value.customerGroup }, localMinuteKey(Date.now()), customersByNameIn(accountId.value)) : []))
+  ? priceListsFor(extras.pricingConfigurations, { id: channel.value.id, name: channel.value.name }, { email: buyer.value?.email, group: company.value.customerGroup, companies: companyKeys(company.value) }, localMinuteKey(Date.now()), customersByNameIn(accountId.value)) : []))
 const lists = computed(() => (left.value ? listsWithoutTax(fitting.value, left.value.ratePct, currency.value) : fitting.value))
 const termsFor = (line: Pick<StaffLine, 'productId' | 'variantId'>, usual: string) => termsOf(lists.value, usual, currency.value, line.productId, line.variantId)
 

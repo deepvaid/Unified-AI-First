@@ -4,7 +4,7 @@
 // Who a rule is for is chosen as for a price list (whoFor.ts). A product somebody may not see is not in any list, not in
 // search and not on its own page: a link to it says it is not found, never that it is for somebody else.
 
-import { isChosen } from './whoFor.ts'
+import { isChosen, isForCompany } from './whoFor.ts'
 import type { KeptAudience } from './whoFor.ts'
 import type { PriceShopper } from './pricing.ts'
 
@@ -25,7 +25,7 @@ export const inRule = (rule: Pick<AccessRule, 'productIds' | 'collections'>, pro
 
 /** Whether a shopper is one of those a rule was made for. Customers by name count where the plan has them. */
 export const isInAudience = (rule: KeptAudience, shopper: PriceShopper, byCustomer = true): boolean =>
-  (byCustomer && isChosen(rule.customers ?? [], shopper.email)) || (!!shopper.group && rule.audienceAttribute === 'Customer Group' && rule.audienceOperator === 'Equal' && rule.audienceValue === shopper.group)
+  (byCustomer && isChosen(rule.customers ?? [], shopper.email)) || isForCompany(rule.companies, shopper.companies) || (!!shopper.group && rule.audienceAttribute === 'Customer Group' && rule.audienceOperator === 'Equal' && rule.audienceValue === shopper.group)
 
 /** The products a shopper sees. With no rule on, everybody sees them all. */
 export function visibleTo<T extends Seen>(products: readonly T[], rules: readonly AccessRule[], shopper: PriceShopper, byCustomer = true): T[] {

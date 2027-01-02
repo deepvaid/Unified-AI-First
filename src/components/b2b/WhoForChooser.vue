@@ -18,6 +18,8 @@ import { useCommercePlan } from '@/composables/useCommercePlan'
 import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useToast } from '@/composables/useToast'
 import { useContactsStore } from '@/stores/useContacts'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { PRICING_ATTRIBUTES, PRICING_OPERATORS } from '@/stores/useProductExtras'
 
 const who = defineModel<WhoFor>({ required: true })
@@ -29,10 +31,12 @@ const props = withDefaults(defineProps<{
   error?: string
   /** Whether it can be for everyone. Not where a choice for everyone is no choice, such as products kept for some. */
   everyone?: boolean
-}>(), { what: 'these prices', error: '', everyone: true })
+  /** The store it is in, by its id or name: only that store's companies can be chosen. */
+  store?: string
+}>(), { what: 'these prices', error: '', everyone: true, store: '' })
 
 const contacts = useContactsStore()
-const { contacts: people } = useAccountRecords(() => props.accountId)
+const { contacts: people, tradeCompanies } = useAccountRecords(() => props.accountId)
 const { planName, customersByName } = useCommercePlan(() => props.accountId)
 const links = usePlgLinks()
 const route = useRoute()
@@ -56,6 +60,20 @@ const missing = computed(() => {
     ? { text: 'You have no contact lists yet.', action: 'Create a list', to: { name: 'CreateList', params: { accountId: props.accountId } } }
     : { text: 'None of your contacts has a tag yet.', action: 'Open contacts', to: { name: 'AllContacts', params: { accountId: props.accountId } } }
 })
+
+/* ── Companies ── */
+
+const trade = useTradeAccountsStore()
+const channels = useSalesChannelsStore()
+const firms = computed(() => tradeCompanies.value.flatMap(({ id, name, channelId, parentId, address }) => {
+  const channel = channels.channels.find((one) => one.id === channelId)
+  if (props.store && ![channel?.id, channel?.name].includes(props.store)) return []
+  const buyers = trade.buyers.filter(({ companyId }) => companyId === id).map((one) => one.name)
+  return [{ id, name, about: [parentId ? `Part of ${trade.companyById(parentId)?.name ?? 'a business'}` : address.city, ...buyers].filter(Boolean).join(' · ') }]
+}))
+const fits = (_value: string, typed: string, item?: { raw: { name: string; about: string } }) => `${item?.raw.name} ${item?.raw.about}`.toLowerCase().includes(typed.toLowerCase())
+/** One that was removed since keeps its name here until it is taken off. */
+const chooseCompanies = (ids: string[]) => change({ companies: ids.flatMap((id) => { const one = firms.value.find((firm) => firm.id === id) ?? who.value.companies.find((firm) => firm.id === id); return one ? [{ id, name: one.name }] : [] }) })
 
 /* ── Customers by name ── */
 
@@ -106,7 +124,7 @@ const tickAll = (on: boolean | null) => { ticked.value = on ? found.value.map(({
 <template>
   <div class="who">
     <div v-if="everyone" class="who__ways" role="group" :aria-label="`Who gets ${what}`">
-      <MpOptionCard :selected="!who.everyone" icon="users" title="Only people I choose" description="A contact list, customers by name, or both." @click="change({ everyone: false })" />
+      <MpOptionCard :selected="!who.everyone" icon="users" title="Only people I choose" description="A contact list, companies or customers by name." @click="change({ everyone: false })" />
       <MpOptionCard :selected="who.everyone" icon="globe" title="Everyone" description="Every shopper, and guests who are not signed in." @click="change({ everyone: true })" />
     </div>
 
@@ -116,7 +134,7 @@ const tickAll = (on: boolean | null) => { ticked.value = on ? found.value.map(({
 
     <template v-else>
       <MpAlert v-if="error" tone="error">{{ error }}</MpAlert>
-      <p class="text-body-2 text-medium-emphasis mb-0">A shopper who fits either one gets {{ what }}. Guests never do.</p>
+      <p class="text-body-2 text-medium-emphasis mb-0">A shopper who fits any of these gets {{ what }}. Guests never do.</p>
 
       <MpFormField label="A contact list, tag or group">
         <div class="who__rule">
@@ -128,6 +146,18 @@ const tickAll = (on: boolean | null) => { ticked.value = on ? found.value.map(({
         <p v-if="missing" class="text-body-2 text-medium-emphasis mt-2 mb-0">
           {{ missing.text }} <RouterLink :to="missing.to" class="mp-link">{{ missing.action }}</RouterLink>
         </p>
+      </MpFormField>
+
+      <div class="who__or" aria-hidden="true">or</div>
+
+      <v-autocomplete
+        v-if="firms.length || who.companies.length" :model-value="who.companies.map(({ id }) => id)" :items="firms" item-title="name" item-value="id" :custom-filter="fits" label="Companies" placeholder="Search by company, city or buyer"
+        multiple chips closable-chips :hint="who.companies.length ? `Whoever buys for them gets ${what}, at every location. It stays with the company: a buyer does not take it to another one.` : ''" persistent-hint @update:model-value="chooseCompanies"
+      >
+        <template #item="{ props: itemProps, item }"><v-list-item v-bind="itemProps" :subtitle="item.raw.about" /></template>
+      </v-autocomplete>
+      <MpFormField v-else label="Companies">
+        <p class="who__none">{{ store ? 'This store has no companies yet.' : 'You have no companies yet.' }} <RouterLink :to="{ name: 'Companies', params: { accountId } }" class="mp-link">Open companies</RouterLink></p>
       </MpFormField>
 
       <div class="who__or" aria-hidden="true">or</div>
