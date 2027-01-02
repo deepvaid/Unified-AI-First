@@ -1019,6 +1019,14 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     writeState()
   }
 
+  /** Reads every widget of a dashboard again: what the header and each card say they were updated. */
+  function refreshDashboard(accountId: string, dashboardId: string) {
+    const dashboard = getDashboardById(accountId, dashboardId)
+    if (!dashboard) return
+    for (const widget of dashboard.widgets) widget.lastRefreshedAt = nowIso()
+    writeState()
+  }
+
   function updateWidget(accountId: string, draft: DashboardWidgetDraft) {
     if (!draft.widgetId) return
     const dashboard = getDashboardById(accountId, draft.dashboardId)
@@ -1178,6 +1186,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     addWidget,
     updateWidget,
     removeWidget,
+    refreshDashboard,
     refreshWidget,
     resizeWidget,
     updateLayout,

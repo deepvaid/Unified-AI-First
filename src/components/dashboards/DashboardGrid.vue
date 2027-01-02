@@ -9,6 +9,7 @@ import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
 import { compactLeft, dropCard, moveCard, readingOrder, settle, type Placed } from '@/stores/dashboards/arrange'
 import type { DashboardFilterState, DashboardWidget } from '@/stores/dashboards/types'
 import { getDefaultPreset, type WidgetSize } from './widgetSizePresets'
+import DashboardWidgetBoundary from './DashboardWidgetBoundary.vue'
 import DashboardWidgetCard from './DashboardWidgetCard.vue'
 import DashboardSetupGuide, { type SetupGuideTask } from './DashboardSetupGuide.vue'
 
@@ -279,24 +280,25 @@ function removeWidget(id: string) {
             :draggable="true"
             @select-task="emit('selectSetupTask', $event)"
           />
-          <DashboardWidgetCard
-            v-else
-            class="mp-enter"
-            :style="{ animationDelay: enterDelay(item) }"
-            :account-id="accountId"
-            :widget="widgetsById.get(item.i)!"
-            :filters="filters"
-            :draggable="true"
-            :movable="movable.get(item.i)"
-            :data-widget-id="item.i"
-            @move="moveWidget(item.i, $event)"
-            @expand="emit('expandWidget', $event)"
-            @edit="emit('editWidget', $event)"
-            @refresh="emit('refreshWidget', $event)"
-            @remove="removeWidget"
-            @resize="emit('resizeWidget', $event)"
-            @set-height="emit('setWidgetHeight', $event)"
-          />
+          <DashboardWidgetBoundary v-else :title="widgetsById.get(item.i)!.title" @remove="removeWidget(item.i)">
+            <DashboardWidgetCard
+              class="mp-enter"
+              :style="{ animationDelay: enterDelay(item) }"
+              :account-id="accountId"
+              :widget="widgetsById.get(item.i)!"
+              :filters="filters"
+              :draggable="true"
+              :movable="movable.get(item.i)"
+              :data-widget-id="item.i"
+              @move="moveWidget(item.i, $event)"
+              @expand="emit('expandWidget', $event)"
+              @edit="emit('editWidget', $event)"
+              @refresh="emit('refreshWidget', $event)"
+              @remove="removeWidget"
+              @resize="emit('resizeWidget', $event)"
+              @set-height="emit('setWidgetHeight', $event)"
+            />
+          </DashboardWidgetBoundary>
         </template>
       </GridItem>
     </GridLayout>
@@ -324,20 +326,21 @@ function removeWidget(id: string) {
           :guide-route="setupGuideRoute"
           @select-task="emit('selectSetupTask', $event)"
         />
-        <DashboardWidgetCard
-          v-else
-          :account-id="accountId"
-          :widget="widget"
-          :filters="filters"
-          :movable="movable.get(widget.id)"
-          :data-widget-id="widget.id"
-          @move="moveWidget(widget.id, $event)"
-          @expand="emit('expandWidget', $event)"
-          @edit="emit('editWidget', $event)"
-          @refresh="emit('refreshWidget', $event)"
-          @remove="removeWidget"
-          @resize="emit('resizeWidget', $event)"
-        />
+        <DashboardWidgetBoundary v-else :title="widget.title" @remove="removeWidget(widget.id)">
+          <DashboardWidgetCard
+            :account-id="accountId"
+            :widget="widget"
+            :filters="filters"
+            :movable="movable.get(widget.id)"
+            :data-widget-id="widget.id"
+            @move="moveWidget(widget.id, $event)"
+            @expand="emit('expandWidget', $event)"
+            @edit="emit('editWidget', $event)"
+            @refresh="emit('refreshWidget', $event)"
+            @remove="removeWidget"
+            @resize="emit('resizeWidget', $event)"
+          />
+        </DashboardWidgetBoundary>
       </div>
     </div>
   </div>

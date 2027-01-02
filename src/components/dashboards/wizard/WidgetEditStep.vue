@@ -4,7 +4,7 @@ import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
-import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
+import { getWidgetDescriptor } from '@/stores/dashboards/metricCatalog'
 import type {
   DashboardChartVariant,
   DashboardFilterState,
@@ -35,6 +35,8 @@ const CHART_TYPES: Array<{ key: ChartTypeKey; label: string; icon: string }> = [
 ]
 
 const isChartCapable = computed(() => {
+  // One made of the builder's parts has more charts than these four: they are chosen there.
+  if (props.draft.query) return false
   const type = props.draft.type
   return type === 'bar' || type === 'timeseries' || type === 'pie'
 })
@@ -47,9 +49,9 @@ const currentChartType = computed<ChartTypeKey>(() => {
 })
 
 /** The builder can show the same figure, so its data, split and filters can be changed there. */
-const canBuild = computed(() => !!queryFromDraft(props.draft))
+const canBuild = computed(() => !!(props.draft.query ?? queryFromDraft(props.draft)))
 
-const descriptor = computed(() => getMetricDescriptor(props.draft.metricId))
+const descriptor = computed(() => getWidgetDescriptor(props.draft))
 
 const previewWidget = computed(() => {
   if (!descriptor.value) return null

@@ -258,6 +258,8 @@ export interface DashboardWidgetLibraryEntry {
   dataSource: DashboardDataSource
   drilldown: DashboardWidgetDrilldown
   chartVariant?: DashboardChartVariant
+  /** What it shows, for one that is made with the widget builder's own parts (`metricId: 'built'`). */
+  query?: WidgetQuery
 }
 
 export interface DashboardTableColumn {
@@ -365,7 +367,7 @@ export interface DashboardInsightsData {
 export interface DashboardMetricExplorerMetric {
   key: 'revenue' | 'orders' | 'aov' | 'conv'
   label: string
-  /** Chart subtitle when this metric is selected, e.g. "Daily net revenue". */
+  /** Chart subtitle when this metric is selected, e.g. "Daily gross order value". */
   sub: string
   unit: DashboardMetricUnit
   value: number

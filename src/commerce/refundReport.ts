@@ -3,7 +3,7 @@
 // given back, so the report cannot disagree with the orders.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:commerce` runs them in Node.
 
-import { localDateKey } from '../utils/localDate.ts'
+import { localDayOf } from '../utils/localDate.ts'
 import { refundRoute } from '../views/Retail/pos/splitPayment.ts'
 import type { Order } from '../stores/useCommerce'
 import { amountRefunded } from './orderRules.ts'
@@ -60,7 +60,6 @@ const cents = (amount: string | number): number => Math.round(Number(amount) * 1
 const dollars = (amount: number): number => amount / 100
 const sum = <T>(rows: readonly T[], of: (row: T) => number): number => dollars(rows.reduce((total, row) => total + cents(of(row)), 0))
 
-const dayOf = (at: string): string => (at.length === 10 ? at : localDateKey(new Date(at)))
 const placeOf = (order: Pick<RefundOrder, 'pos' | 'salesChannel'>, names: Names): string => (order.pos ? names.location(order.pos.locationId) : order.salesChannel)
 
 /** `amount` shared over the units that came back, by what each cost. The parts come to the amount to the cent. */
@@ -86,8 +85,9 @@ export function refundsOf(order: RefundOrder, names: Names): RefundRow[] {
   // Given back before refunds were kept one by one: all that is known is how much.
   const unrecorded = total - kept.reduce((given, refund) => given + cents(refund.amount), 0)
   if (unrecorded > 0) {
-    // It went back before any refund given since; a sample sale's own refund has the time of its sale.
-    const since = kept.findIndex((refund) => refund.at > (order.pos?.rungAt ?? order.date))
+    // It went back before any refund given since; a sample sale's own refund has the time of its sale. An online order
+    // has its local day alone: a refund is later on a later day, or with a time on the same one.
+    const since = kept.findIndex(({ at }) => (order.pos?.rungAt ? at > order.pos.rungAt : localDayOf(at) + at.slice(10) > order.date))
     kept.splice(since < 0 ? kept.length : since, 0, { at: order.date, amount: dollars(unrecorded).toFixed(2) })
   }
   let before = 0
@@ -104,7 +104,7 @@ export function refundsOf(order: RefundOrder, names: Names): RefundRow[] {
       orderId: order.id,
       orderNumber: order.orderNumber,
       customer: order.customer.name,
-      day: dayOf(refund.at),
+      day: localDayOf(refund.at),
       place: refund.locationId ? names.location(refund.locationId) : placeOf(order, names),
       by: refund.by ? names.staff(refund.by) : null,
       reason: refund.reason || null,

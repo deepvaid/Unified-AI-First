@@ -32,6 +32,7 @@ import {
   type BuilderCriterion, type BuilderRule, type CriterionProblems, type SegmentBuilderModel, type StoredRule, type ValueKind,
 } from '@/segments/model'
 import { readDescription } from '@/segments/fromDescription'
+import { localDateKey } from '@/utils/localDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -334,7 +335,7 @@ function save() {
   if (editing) {
     contacts.updateSegment(editing.id, {
       name: name.value.trim(), description, count, matchLogic, nextGen: model,
-      ...(same ? {} : { lastCalc: new Date().toISOString().slice(0, 10) }),
+      ...(same ? {} : { lastCalc: localDateKey(new Date()) }),
     })
   } else {
     contacts.addSegment({ name: name.value.trim(), description, count, type: 'Next Gen', status: 'Active', matchLogic, nextGen: model })

@@ -22,6 +22,7 @@ export interface Choice<Value extends string = string> {
 // The keyboard stays in the search field, or on the list where there is none: arrows move, Enter chooses.
 // So a row never takes focus, and is not a v-list-item. It has a menu row's own measures.
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { fewer } from '@/stores/dashboards/widgetSketch'
 
 const props = defineProps<{
   items: Choice<Value>[]
@@ -82,14 +83,9 @@ function onKey(event: KeyboardEvent) {
 
 const W = 48
 const H = 16
-const POINTS = 12
-/** A few points, each the average of its days: thirty in this width are only noise. Over its own range, as the
- *  chart tiles draw it. */
+/** Over its own range, as the chart tiles draw it. */
 function pointsOf(days: readonly number[]): string {
-  const line = days.length <= POINTS ? days : Array.from({ length: POINTS }, (_, at) => {
-    const part = days.slice(Math.floor((at * days.length) / POINTS), Math.floor(((at + 1) * days.length) / POINTS))
-    return part.reduce((sum, size) => sum + size, 0) / part.length
-  })
+  const line = fewer(days)
   const low = Math.min(...line)
   const reach = Math.max(...line) - low || 1
   return line.map((size, at) => `${((at / Math.max(line.length - 1, 1)) * (W - 2) + 1).toFixed(1)},${(H - 2 - ((size - low) / reach) * (H - 4)).toFixed(1)}`).join(' ')

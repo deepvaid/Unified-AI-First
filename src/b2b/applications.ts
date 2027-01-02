@@ -11,6 +11,7 @@
 
 import { addressProblems } from '../storefront/addressRules.ts'
 import { placedOn } from '../storefront/shopperOrders.ts'
+import { localDayOf } from '../utils/localDate.ts'
 import { OPTIONAL_TRADE_FIELDS, TRADE_DOCUMENT_KINDS, documentsAsked } from './settings.ts'
 import type { OptionalTradeField, TradeDocumentKind, TradeSettings } from './settings.ts'
 
@@ -190,7 +191,7 @@ export function statusLabel(app: Pick<TradeApplication, 'status' | 'revoked'>): 
  */
 export function daysWaiting(app: Pick<TradeApplication, 'status' | 'submittedAt'>, today: string): number | null {
   if (!isOpen(app)) return null
-  const day = (date: string): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`)
+  const day = (date: string): number => Date.parse(`${localDayOf(date)}T00:00:00Z`)
   return Math.max(0, Math.round((day(today) - day(app.submittedAt)) / 86_400_000))
 }
 
@@ -441,8 +442,9 @@ export function tradeBuyer(apps: readonly TradeApplication[], channelId: string,
 export function reapplyFrom(app: Pick<TradeApplication, 'status' | 'decision' | 'revoked'>, settings: Pick<TradeSettings, 'reapply'>): string | null {
   const closedAt = app.revoked?.at ?? (app.status === 'Rejected' ? app.decision?.at : undefined)
   if (!closedAt || settings.reapply.when === 'staff') return null
-  const [year = 1970, month = 1, day = 1] = closedAt.slice(0, 10).split('-').map(Number)
+  const [year = 1970, month = 1, day = 1] = localDayOf(closedAt).split('-').map(Number)
   const wait = settings.reapply.when === 'after-days' ? Math.max(0, Math.floor(settings.reapply.days)) : 0
+  // Counted in UTC from that day's own numbers, so no time zone moves it.
   return new Date(Date.UTC(year, month - 1, day + wait)).toISOString().slice(0, 10)
 }
 

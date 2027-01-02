@@ -15,6 +15,7 @@ import {
   viewConsequences,
   viewPosition,
 } from '../../src/service/ticketFilters.ts'
+import { PLACES, beIn } from '../support/places.ts'
 import type { Ticket, TicketFilters } from '../../src/stores/useTickets.ts'
 
 const filters = (patch: Partial<TicketFilters> = {}): TicketFilters => ({
@@ -85,6 +86,16 @@ test('Unassigned is the triage queue, and created windows roll with today', () =
   assert.equal(matchesFilters(created(2026, 7, 30), filters({ createdWithin: '7d' }), { now }), false)
   assert.equal(matchesFilters(created(2026, 7, 8), filters({ createdWithin: '30d' }), { now }), true)
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: a ticket that comes in now is one of today, by the From and To dates`, (t) => {
+    beIn(t, there)
+    const now = ticket({ createdAt: there.at })
+    assert.equal(matchesFilters(now, filters({ createdFrom: there.today, createdTo: there.today })), true)
+    assert.equal(matchesFilters(now, filters({ createdTo: '2026-12-31' })), false)
+    assert.equal(matchesFilters(now, filters({ createdFrom: '2027-01-03' })), false)
+  })
+}
 
 test('applied filters read as one chip per field, never status', () => {
   assert.deepEqual(filterChips(filters({ status: ['Open'] })), [], 'the tabs show status')

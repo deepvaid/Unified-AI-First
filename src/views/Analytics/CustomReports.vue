@@ -95,7 +95,7 @@ function duplicateReport(r: CustomReport) {
     ...r,
     id,
     name: `${r.name} copy`,
-    updatedAt: new Date().toISOString().slice(0, 19),
+    updatedAt: new Date().toISOString(),
   })
   toast.success(`Duplicated as “${r.name} copy”`)
 }

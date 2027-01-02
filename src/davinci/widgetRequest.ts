@@ -76,7 +76,7 @@ const SINGLE: Partial<Record<DashboardWidgetType, WidgetOption>> = {
 /** The look the dashboard itself gives a metric (stacked areas, stacked columns…). */
 const NATURAL_VARIANT = new Map<string, DashboardChartVariant>()
 for (const entry of WIDGET_LIBRARY) {
-  if (entry.chartVariant && !NATURAL_VARIANT.has(entry.metricId)) NATURAL_VARIANT.set(entry.metricId, entry.chartVariant)
+  if (!entry.query && entry.chartVariant && !NATURAL_VARIANT.has(entry.metricId)) NATURAL_VARIANT.set(entry.metricId, entry.chartVariant)
 }
 
 /** Every way `metric` can be drawn — what the Refine dialog offers. */

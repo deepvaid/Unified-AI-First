@@ -516,7 +516,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       enrolled: 0,
       completed: 0,
       revenue: 0,
-      created: new Date().toISOString().slice(0, 10),
+      created: localDateKey(new Date()),
       settings: payload.settings,
     })
     journeyFlows.value[id] = flow
@@ -563,7 +563,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       enrolled: 0,
       completed: 0,
       revenue: 0,
-      created: new Date().toISOString().slice(0, 10),
+      created: localDateKey(new Date()),
       updatedAt: undefined,
     })
     // Nobody has entered the copy yet.

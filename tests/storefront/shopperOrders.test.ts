@@ -13,6 +13,7 @@ import {
 import type { ShopperOrderRecord } from '../../src/storefront/shopperOrders.ts'
 import { initialSelection, variantFor } from '../../src/storefront/variants.ts'
 import { formatStorePrice } from '../../src/storefront/price.ts'
+import { PLACES, beIn } from '../support/places.ts'
 
 const TODAY = '2026-11-19'
 const northfold = snapshotFor(NORTHFOLD_BLUEPRINT.homeChannel, 'northfold', TODAY)
@@ -140,8 +141,12 @@ test('the LAYERS20 order sums to what was charged, its discount to the cent', ()
   assert.equal(usd(orderSums(order({ paymentStatus: 'Refunded' })).refunded!), '$78.40')
 })
 
-test('an order\'s day reads the store\'s way', () => {
+test('an order\'s day reads the store\'s way', (t) => {
   assert.equal(placedOn('2026-11-19'), 'Nov 19, 2026')
   assert.equal(placedOn('2026-11-19', true), '19 Nov 2026')
-  assert.equal(placedOn('2026-01-02T23:30:00Z'), 'Jan 2, 2026')
+  // A full timestamp is the day it was here.
+  for (const there of PLACES) {
+    beIn(t, there)
+    assert.equal(placedOn(there.at), placedOn(there.today), there.place)
+  }
 })

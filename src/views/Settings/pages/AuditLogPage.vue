@@ -41,6 +41,7 @@ const tabs = computed(() => [
   { label: 'All', key: 'all', count: rbac.events.length },
   { label: 'Users', key: 'user', count: rbac.events.filter(e => e.targetType === 'user').length },
   { label: 'Roles', key: 'role', count: rbac.events.filter(e => e.targetType === 'role').length },
+  { label: 'Partners', key: 'partner', count: rbac.events.filter(e => e.targetType === 'partner').length },
 ])
 
 // Filters
@@ -251,7 +252,7 @@ function actionMeta(event: AuditEvent) {
           <template v-slot:item.targetLabel="{ item }">
             <div class="audit-target">
               <div class="audit-target__label">{{ (item as AuditEvent).targetLabel }}</div>
-              <div class="audit-target__type">{{ (item as AuditEvent).targetType === 'user' ? 'User' : 'Role' }}</div>
+              <div class="audit-target__type">{{ { user: 'User', role: 'Role', partner: 'Partner' }[(item as AuditEvent).targetType] }}</div>
             </div>
           </template>
 

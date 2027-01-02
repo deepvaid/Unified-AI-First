@@ -2,9 +2,10 @@
  * Which tickets a list shows — one rule for the ticket list and for the counts in
  * the inbox & view switcher, so a count never disagrees with the list it opens.
  *
- * Pure: type-only imports, so `node --test` runs it (`npm run test:service`).
+ * Pure: no Vue, no Pinia, no `@/` imports, so `node --test` runs it (`npm run test:service`).
  */
 import type { Ticket, TicketFilters } from '../stores/useTickets.ts'
+import { localDayOf } from '../utils/localDate.ts'
 
 export const emptyTicketFilters = (): TicketFilters => ({
   status: [],
@@ -79,8 +80,8 @@ export function matchesFilters(
   if (f.tags.length && !f.tags.some(tag => ticket.tags.includes(tag))) return false
   const since = windowStart(f.createdWithin, options.now ?? new Date())
   if (since && new Date(ticket.createdAt) < since) return false
-  if (f.createdFrom && ticket.createdAt < f.createdFrom) return false
-  if (f.createdTo && ticket.createdAt.slice(0, 10) > f.createdTo) return false
+  if (f.createdFrom && localDayOf(ticket.createdAt) < f.createdFrom) return false
+  if (f.createdTo && localDayOf(ticket.createdAt) > f.createdTo) return false
   if (f.readStatus && (f.readStatus === 'Unread') !== ticket.unread) return false
   return true
 }

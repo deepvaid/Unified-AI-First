@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { DEFAULT_REFUND_REASONS, isOrderRefund, isReasonsByAccount, reasonProblems } from '../../src/commerce/refunds.ts'
 import { byGiver, byItem, byReason, refundTotals, refundsOf, saleOf } from '../../src/commerce/refundReport.ts'
 import type { RefundOrder, RefundRow } from '../../src/commerce/refundReport.ts'
+import { PLACES, beIn } from '../support/places.ts'
 
 const names = { staff: (id: string) => ({ s1: 'Ana', s2: 'Ben' })[id] ?? id, location: (id: string) => (id === 'loc-1' ? 'Bondi' : id) }
 
@@ -73,6 +74,14 @@ test('money given back before refunds were kept went back first, so later cash i
   sale.pos!.rungAt = '2026-12-23T01:00:00.000Z'
   assert.deepEqual(refundsOf(sale, names).map((row) => [row.by, row.amount, row.cash]), [[null, 40, 0], ['Ben', 60, 60]])
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: a refund given now, on an online order of today, comes after what was given back before`, (t) => {
+    beIn(t, there)
+    const rows = refundsOf(web({ date: there.today, refunded: '45.00', refunds: [{ at: there.at, amount: '30.00', by: 'Cy' }] }), names)
+    assert.deepEqual(rows.map((row) => [row.amount, row.by, row.day]), [[15, null, there.today], [30, 'Cy', there.today]])
+  })
+}
 
 test('a refund given at another store counts there', () => {
   const [row] = refundsOf(till({ refunds: [{ at: '2026-12-04T02:00:00.000Z', amount: '30.00', locationId: 'loc-2' }] }), names)

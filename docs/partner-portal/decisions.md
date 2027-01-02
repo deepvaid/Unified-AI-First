@@ -26,6 +26,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 | Referrals | `/partners/referrals` | Redrawn | Refer a customer, share a link, a link for each campaign, how far each customer got and what it earns |
 | Earnings | `/partners/earnings` | New | App revenue and commission by month, statements and payouts |
 | Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds and is worth this month, where merchants see the agency now, and all four side by side: what each takes, then what it gives |
+| Merchant accounts | `/partners/merchants` | New | Work in the account a merchant already has: ask with its account number and access code, see what the merchant gave, choose who comes ([how it works](merchant-access.md)) |
 | Sandbox accounts | `/partners/accounts` | Redrawn | Create accounts to build in, hand a finished one over to its merchant |
 | Team | `/partners/team` | Redrawn | Invite people, choose what each can do |
 | Settings | `/partners/settings` | Redrawn | Company details and what a payout needs, documents, roles; the agreement with what the partner earns by it, new terms to sign, and asking for other ones |

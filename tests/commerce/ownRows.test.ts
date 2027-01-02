@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
+import { PLACES, beIn } from '../support/places.ts'
 
 register('../support/appImports.mjs', import.meta.url)
 register('../support/bareRouter.mjs', import.meta.url)
@@ -144,8 +145,8 @@ test('what is made in the account is kept over a reload, and is in no other acco
 const draftFor = (customer: string, sku = 'BC-1') => ({ customer, email: 'ann@example.com', phone: '', salesChannel: 'Birch Supply', lineItems: [{ id: 1, name: 'Birch Candle', sku, price: 20, qty: 1, custom: false }], shippingAddress: null, billingAddress: null, shippingMethod: 'Free', discount: { type: 'None', value: 0 }, notes: '' })
 const sell = ({ commerce }: App, customer: string) => commerce.convertDraftToOrder(commerce.createDraftOrder(draftFor(customer)).id)!
 /** An order from the store's checkout, as Maropay hands it over: made again on every load, not kept here. */
-const checkout = ({ commerce }: App, channelId: string, n: number, placedAt: string) => commerce.createCheckoutOrder({
-  id: 900_000 + n, orderNumber: `#${20_000 + n}`, date: placedAt.slice(0, 10), placedAt, channelId, salesChannel: 'Birch Supply',
+const checkout = ({ commerce }: App, channelId: string, n: number, placedAt: string | undefined, date = placedAt!.slice(0, 10)) => commerce.createCheckoutOrder({
+  id: 900_000 + n, orderNumber: `#${20_000 + n}`, date, placedAt, channelId, salesChannel: 'Birch Supply',
   customer: { name: 'Cy Ash', email: 'cy@example.com' } as never, lineItems: [{ product: 'Birch Candle', sku: 'BC-1', qty: 1, price: '20.00' }],
   shipping: '0.00', total: '20.00', currency: 'USD', payment: { provider: 'maropay', paymentId: `pay_${n}`, paymentStatus: 'Paid' } as never, timeline: [],
 })
@@ -174,6 +175,18 @@ test('an order from a draft has a number of its own, and stands where it was pla
   assert.deepEqual(numbers(), placed)
   assert.deepEqual(app.commerce.ordersForCustomer('ann@example.com').map((order) => order.orderNumber), ['#1002', '#1001'])
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: an order just made stands above one of today that has its day alone`, async (t) => {
+    memory.clear()
+    beIn(t, there)
+    const app = await load()
+    const { id, store } = await signUp(app)
+    const made = sell(app, 'Ann Lee')
+    const sample = checkout(app, store.id, 1, undefined, there.today)
+    assert.deepEqual(useAccountRecords(id).orders.value.map((order) => order.orderNumber), [made.orderNumber, sample.orderNumber])
+  })
+}
 
 test('two accounts’ orders from drafts are apart, and the demo company’s numbers go on as before', async () => {
   memory.clear()

@@ -240,7 +240,7 @@ test('whoever fills in the form becomes a referral that says where it came from'
 test("today's pages leave out what is new", () => {
   const titles = (id: string, today: boolean) => pagesFor(company(id), today).map((page) => page.title)
   assert.deepEqual(titles('quillmark', true), ['Home', 'Themes', 'Referrals', 'Sandbox accounts', 'Team', 'Settings', 'Developer docs'])
-  assert.deepEqual(titles('quillmark', false).filter((title) => !titles('quillmark', true).includes(title)), ['My apps', 'Agency profile', 'Earnings'])
+  assert.deepEqual(titles('quillmark', false).filter((title) => !titles('quillmark', true).includes(title)), ['My apps', 'Agency profile', 'Earnings', 'Merchant accounts'])
   assert.equal(pageAt('/partners/themes/502')!.title, 'Themes')
   assert.equal(NEW_ROUTES.includes('PartnerThemes'), false)
 })

@@ -30,6 +30,7 @@ export function buildPreviewWidget(input: PreviewWidgetInput): DashboardWidget {
     metricId: input.metricId,
     dimension: input.draft?.dimension,
     chartVariant: input.chartVariant ?? input.draft?.chartVariant,
+    query: input.draft?.query,
     layout: {
       x: 0,
       y: 0,

@@ -14,6 +14,7 @@ import { PORTAL_HOME, pageAt, partnerMenu } from '@/partners/menu'
 import { partnerIndex } from '@/partners/search'
 import { yourApps } from '@/partners/suspension'
 import { pageKey } from '@/router/pageKey'
+import { useAccountAccess } from '@/stores/useAccountAccess'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
@@ -22,12 +23,13 @@ const route = useRoute()
 const router = useRouter()
 const network = usePartnerNetwork()
 const portal = usePartnerPortal()
+const access = useAccountAccess()
 const menu = computed(() => partnerMenu(portal.company, portal.todayOnly))
-const index = computed(() => (portal.todayOnly ? undefined : partnerIndex(portal.company, network.recordOf(portal.company.id), portal.locked)))
+const index = computed(() => (portal.todayOnly ? undefined : partnerIndex(portal.company, network.recordOf(portal.company.id), portal.locked, access.rowsOf(portal.company.id))))
 const feed = computed(() => portal.news.map((one) => ({ id: one.id, title: one.text, time: calendarDay(one.date), read: one.read, to: one.to })))
 const helping = ref(false)
 /** The pages something is sent to Maropost from. */
-const SENDS = ['PartnerApps', 'PartnerApp', 'PartnerThemes', 'PartnerTheme', 'PartnerProfile', 'PartnerReferrals', 'PartnerAccounts']
+const SENDS = ['PartnerApps', 'PartnerApp', 'PartnerThemes', 'PartnerTheme', 'PartnerProfile', 'PartnerReferrals', 'PartnerMerchants', 'PartnerAccounts']
 /** Why nothing can be sent, above the page. Earnings says what a suspension means for money. */
 const line = computed(() => {
   const { company, suspended } = portal

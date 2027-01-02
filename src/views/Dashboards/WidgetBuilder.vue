@@ -29,6 +29,7 @@ import { getDateWindow, rangeText } from '@/stores/dashboards/period'
 import { DASHBOARD_RANGE_LABELS } from '@/stores/dashboards/rangeLabels'
 import type { DashboardMetricId, DashboardWidget, DashboardWidgetDraft } from '@/stores/dashboards/types'
 import { needsTable } from '@/widgetBuilder/finding'
+import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
 import { queryFromDraft } from '@/widgetBuilder/fromMetric'
 import {
   BUILDER_SOURCES,
@@ -68,9 +69,12 @@ const backTo = computed(() => (dashboard.value?.isDefault || !dashboard.value
 /** The data of the clouds the account has. */
 const sources = computed(() => SOURCE_IDS.filter((id) => isDashboardSourceAvailable(BUILDER_SOURCES[id].dataSource, account.value)))
 
-/** Where it starts: the widget being edited, a ready-made one to change (`?from=`), or the first data the account has. */
+/** A ready-made widget of the builder's own parts (`?ready=`). */
+const ready = editing.value ? undefined : WIDGET_LIBRARY.find((entry) => entry.id === route.query.ready && entry.query)
+/** Where it starts: the widget being edited, a ready-made one to change, or the first data the account has. */
 function startingQuery(): WidgetQuery {
   if (editing.value) return settle(editing.value.query ?? queryFromDraft(editing.value) ?? newQuery('orders'))
+  if (ready?.query) return settle(ready.query)
   const metric = getMetricDescriptor(route.query.from as DashboardMetricId)
   return (metric && queryFromDraft({ metricId: metric.id, type: metric.defaultWidgetType })) || newQuery(sources.value[0] ?? 'contacts')
 }
@@ -83,14 +87,14 @@ function change(part: Partial<WidgetQuery>) {
 
 // ── Name ─────────────────────────────────────────────────────────────────────
 // The name and the line under it follow the choices until someone writes their own.
-const ownTitle = ref<string | null>(editing.value && editing.value.title !== titleOf(query.value) ? editing.value.title : null)
+const ownTitle = ref<string | null>(ready?.title ?? (editing.value && editing.value.title !== titleOf(query.value) ? editing.value.title : null))
 const ownSubtitle = ref<string | null>(editing.value?.subtitle && editing.value.subtitle !== filterText(query.value) ? editing.value.subtitle : null)
 const title = computed(() => ownTitle.value?.trim() || titleOf(query.value))
 const subtitle = computed(() => ownSubtitle.value?.trim() || filterText(query.value))
 // A ready-made widget's name is nobody's own: once it shows something else, "Revenue attribution" is wrong.
-if (editing.value && !editing.value.query) {
+if (ready || (editing.value && !editing.value.query)) {
   const unwatch = watch(() => titleOf(query.value), () => {
-    if (ownTitle.value === editing.value?.title) ownTitle.value = null
+    if (ownTitle.value === (ready ?? editing.value)?.title) ownTitle.value = null
     if (ownSubtitle.value === editing.value?.subtitle) ownSubtitle.value = null
     unwatch()
   })

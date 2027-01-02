@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="88" cy="101" rx="56" ry="3.5"/><ellipse cx="88" cy="101" rx="50.4" ry="3.1"/><ellipse cx="88" cy="101" rx="44.2" ry="2.8"/><ellipse cx="88" cy="101" rx="37.5" ry="2.3"/><ellipse cx="88" cy="101" rx="30.2" ry="1.9"/><ellipse cx="88" cy="101" rx="22.4" ry="1.4"/></g>
+  <path d="M28 19H99a9 9 0 0 1 9 9V60a9 9 0 0 1-9 9H52.5L39.4 80.9A2.6 2.6 0 0 1 35 79V69H28a9 9 0 0 1-9-9V28a9 9 0 0 1 9-9Z" fill="var(--il-paper)" stroke="var(--il-line)" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="31" y="33" width="54" height="7.6" rx="3.8" fill="var(--il-soft)"/><rect x="31" y="47" width="34" height="7.6" rx="3.8" fill="var(--il-soft)"/>
+  <path d="M75 79a5 5 0 0 1 5-5H88a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H78a3 3 0 0 1-3-3Z" fill="var(--il-soft)"/><path d="M87 74H88a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H87Z" fill="var(--il-side)"/>
+  <path d="M98 62a5 5 0 0 1 5-5H111a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H101a3 3 0 0 1-3-3Z" fill="var(--il-mid)"/><path d="M110 57H111a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H110Z" fill="var(--il-side)"/>
+  <path d="M121 43a5 5 0 0 1 5-5H134a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H124a3 3 0 0 1-3-3Z" fill="var(--il-accent)"/><path d="M133 38H134a5 5 0 0 1 5 5V98a3 3 0 0 1-3 3H133Z" fill="var(--il-side)"/>
+  <path transform="translate(130 23)" d="M0-10C1.1-3 3-1.1 10 0 3 1.1 1.1 3 0 10-1.1 3-3 1.1-10 0-3-1.1-1.1-3 0-10Z" fill="var(--il-tint)"/>
+</svg>

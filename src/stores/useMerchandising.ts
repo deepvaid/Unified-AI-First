@@ -605,7 +605,7 @@ function buildAnalytics(
     total += dayTotal
     merchCloud += dayMerchCloud
     trend.push({
-      date: d.toISOString().slice(0, 10),
+      date: localDateKey(d),
       total: dayTotal,
       merchCloud: dayMerchCloud,
     })
@@ -1049,9 +1049,9 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const saved = savedCollectionList.value
     if (!ownData.value) return saved
     const channelId = activeChannelId.value
-    // Last updated the day the store last synced (the same day in every time zone).
+    // Last updated the day the store last synced.
     const at = salesChannelsStore.channels.find((c) => c.id === channelId)?.merchandising?.lastSyncAt
-    const updatedAt = at ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : ''
+    const updatedAt = at ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
     const synced: SmartCollection[] = [...new Set(merchProductList.value.flatMap((p) => p.tags))].map((name) => {
       const id = catalogueCollectionId(channelId, name)
       return saved.find((row) => row.id === id) ?? { id, channelId, name, status: 'active', filterType: 'synced', updatedAt }

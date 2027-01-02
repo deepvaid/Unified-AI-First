@@ -1,6 +1,7 @@
 // The ticket jobs in the real app: what is found, what a press does and what Undo takes back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { PLACES, beIn } from '../support/places.ts'
 import { as, memory, open as openApp, type App } from './shopApp.ts'
 
 const { default: router } = await import('@/router')
@@ -30,6 +31,15 @@ test('a ticket is summed up from what it holds, and a stranger’s words stay on
   assert.match((await app.say('Summarize ticket 1599')).text, /can’t find ticket #1599/)
   assert.equal(app.everything(), before)
 })
+
+for (const there of PLACES) {
+  test(`${there.place}: a refund is told by its own day`, async (t) => {
+    beIn(t, there)
+    const app = await open()
+    const [, number, day] = /Order (#\d+) was refunded in full on [A-Z][a-z]+ (\d+)/.exec((await app.say('Summarize ticket 1523')).text)!
+    assert.equal(Number(day), Number(app.commerce.orders.find(({ orderNumber }) => orderNumber === number)!.refunds![0]!.at.slice(8, 10)))
+  })
+}
 
 test('which one is meant: asked when several fit, and answered by a word, a place or a number', async () => {
   const app = await open()
