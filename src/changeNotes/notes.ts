@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-admin-what-first',
+    date: '2027-01-02',
+    title: 'Maropost’s partner pages say what to do first',
+    body: 'In the partner admin, Overview leads with the one thing to do first, then lists the rest by when it is due, with the next payout and what is on hold beside it. Partners and Apps show what is next for each, and who has to do it. App partners, agencies and Trusted Advisors each have their own figures.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminHome' },
+  },
+  {
     id: 'app-partners-keep-first-million',
     date: '2027-01-02',
     title: 'App partners keep everything up to $1 million',
@@ -42,7 +50,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'app-store-top-apps',
     date: '2027-01-02',
     title: 'The app store names the top apps, also in your country',
-    body: 'It opens with the three most used apps, and then the ones stores in your country use most. Choose another country to see what changes.',
+    body: 'It opens with the three most used apps, and then the ones stores in your country use most. Choose another country to see what changes. Every second section stands on a soft grey, so you see where the next one begins.',
     area: 'Platform',
     to: { name: 'PartnerAppStore' },
   },
