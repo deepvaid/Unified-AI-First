@@ -119,6 +119,8 @@ const toneMap: Record<string, Record<string, Tone>> = {
     'setting up': 'brand', active: 'success', failed: 'danger',
     'not started': 'neutral', 'invitation sent': 'warning', 'signed up': 'brand', 'waiting for payment': 'warning', 'payment failed': 'danger', completed: 'success', expired: 'danger', cancelled: 'neutral',
     invited: 'warning', signed: 'success', 'to sign': 'warning', waiting: 'warning', 'not accepted': 'neutral', replaced: 'neutral',
+    // A partner in an account its merchant already has.
+    'request sent': 'warning', paused: 'warning', ended: 'neutral',
   },
   general: {
     'in progress': 'brand', 'in review': 'warning', 'awaiting approval': 'warning', cancelled: 'neutral',

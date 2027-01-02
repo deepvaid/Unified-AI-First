@@ -154,6 +154,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Settings › Account Defaults': { about: 'The account’s defaults: company details, sender name and address used when nothing else is set.', words: ['account defaults', 'account settings', 'company details', 'default sender', 'sender name', 'from name', 'from address'] },
   'Settings › Account & Billing': { about: 'Your plan, invoices and payment method.', words: ['billing', 'account and billing', 'invoices', 'my plan', 'subscription plan and billing', 'payment method', 'upgrade'] },
   'Settings › Users': { about: 'Who can sign in to this account: invite someone or change what they can do.', words: ['users', 'team', 'team members', 'teammate', 'teammates', 'invite a user', 'a new user', 'a colleague', 'user management'] },
+  'Settings › Partner access': { about: 'The agencies and app makers who work in your account: answer a request, change what one can do, or end it.', words: ['partner access', 'agency access', 'give an agency access', 'let an agency in', 'access code', 'collaborator access', 'collaborators'] },
   'Settings › Roles & Permissions': { about: 'The roles users are given, and what each role may see and change.', words: ['roles', 'permissions', 'roles and permissions', 'access rights'] },
   'Settings › Audit Log': { about: 'A record of who changed what in the account, and when.', words: ['audit log', 'audit trail', 'activity log'] },
   'Settings › API keys': { about: 'The keys your own programs and partners use, and how to call the API.', words: ['api keys', 'api key', 'api'] },
