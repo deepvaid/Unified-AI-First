@@ -10,8 +10,8 @@ import { parseDecimal, toDecimal } from '../maropay/money.ts'
 import { pricePerDelivery } from '../subscriptions/plans.ts'
 import { hasQuantityTerms, itemFor, lessPercent, percentUnder, priceAt, startOf } from './quantity.ts'
 import type { ItemPricing, ItemTerms, Offer, PriceNow } from './quantity.ts'
-import { isChosen, isForEveryone } from './whoFor.ts'
-import type { ChosenCustomer } from './whoFor.ts'
+import { isChosen, isForCompany, isForEveryone } from './whoFor.ts'
+import type { ChosenCompany, ChosenCustomer } from './whoFor.ts'
 
 /** The fields these rules read from a price list. A `PricingConfiguration` (src/stores/useProductExtras.ts) satisfies it. */
 export interface TradePriceList {
@@ -24,6 +24,8 @@ export interface TradePriceList {
   audienceValue: string
   /** Customers chosen by name, beside the audience above: whoever fits either one gets the price. */
   customers?: ChosenCustomer[]
+  /** Companies chosen by name: whoever buys for one of them gets the price, while they buy for it. */
+  companies?: ChosenCompany[]
   /** Products with prices by quantity or pack sizes of their own (quantity.ts); the percentage is for the rest. */
   items?: ItemPricing[]
   /** "YYYY-MM-DD", or empty for no start. */
@@ -57,6 +59,8 @@ export interface PriceShopper {
   group?: string | null
   /** The email they signed in with. */
   email?: string | null
+  /** The company they buy for now, and the business it is a location of (whoFor.ts companyKeys). */
+  companies?: readonly string[]
 }
 
 /** A price list a shopper may buy by, what it takes off, and why it fits: it names them, or it is for everyone. */
@@ -71,7 +75,7 @@ export interface PriceListMatch<T extends TradePriceList = TradePriceList> {
  * The price lists that fit a shopper on a store at `now` ("YYYY-MM-DDTHH:mm", local time; a day alone
  * is read as its first minute): Active, a decrease or prices of their own (`items`), for this store, and
  * inside their dates and times (both ends included). A list fits when it is for everyone, names the
- * shopper's customer group or, where the plan has that (`byCustomer`), names the shopper.
+ * shopper's customer group or the company they buy for or, where the plan has that (`byCustomer`), names the shopper.
  */
 export function priceListsFor<T extends TradePriceList>(priceLists: readonly T[], channel: { id: string; name: string }, shopper: PriceShopper, now: string, byCustomer = true): PriceListMatch<T>[] {
   const at = now.length > 10 ? now.slice(0, 16) : `${now.slice(0, 10)}T00:00`
@@ -80,7 +84,7 @@ export function priceListsFor<T extends TradePriceList>(priceLists: readonly T[]
       && (!list.startDate || `${list.startDate}T${list.startTime || '00:00'}` <= at) && (!list.endDate || `${list.endDate}T${list.endTime || '23:59'}` >= at)
     if (!runs) return []
     const everyone = isForEveryone(list)
-    const forCustomer = byCustomer && isChosen(list.customers ?? [], shopper.email)
+    const forCustomer = (byCustomer && isChosen(list.customers ?? [], shopper.email)) || isForCompany(list.companies, shopper.companies)
     const forGroup = !!shopper.group && list.audienceAttribute === 'Customer Group' && list.audienceOperator === 'Equal' && list.audienceValue === shopper.group
     return everyone || forCustomer || forGroup ? [{ list, pct: list.percentage, forCustomer, everyone }] : []
   })

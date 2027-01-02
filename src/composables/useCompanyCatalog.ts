@@ -5,6 +5,7 @@ import { quickOrderRows } from '@/b2b/ordering'
 import { localMinuteKey, priceListsFor, termsOf } from '@/b2b/pricing'
 import { visibleTo } from '@/b2b/productAccess'
 import { staffPrice } from '@/b2b/staffOrder'
+import { companyKeys } from '@/b2b/whoFor'
 import { atPricesWithoutTax, listsWithoutTax, showsWithoutTax } from '@/b2b/tax'
 import type { Money } from '@/maropay/money'
 import { catalogFor } from '@/storefront/catalog'
@@ -35,14 +36,14 @@ export function useCompanyCatalog(accountId: MaybeRefOrGetter<string>, company: 
   })
   const sold = computed(() => {
     const who = toValue(company)
-    const all = who ? visibleTo(catalogFor(commerce.products, who.channelId, true), trade.accessFor(who.channelId), { email: toValue(email), group: who.customerGroup }, customersByNameIn(toValue(accountId))) : []
+    const all = who ? visibleTo(catalogFor(commerce.products, who.channelId, true), trade.accessFor(who.channelId), { email: toValue(email), group: who.customerGroup, companies: companyKeys(who) }, customersByNameIn(toValue(accountId))) : []
     return left.value ? all.map((product) => atPricesWithoutTax(product, left.value!.ratePct, currency.value)) : all
   })
   const sellable = computed(() => quickOrderRows(sold.value).map((row) => ({ ...row, title: [row.name, row.variantTitle].filter(Boolean).join(', ') })))
   const lists = computed(() => {
     const who = toValue(company)
     const fitting = channel.value && who
-      ? priceListsFor(extras.pricingConfigurations, { id: channel.value.id, name: channel.value.name }, { email: toValue(email), group: who.customerGroup }, localMinuteKey(Date.now()), customersByNameIn(toValue(accountId))) : []
+      ? priceListsFor(extras.pricingConfigurations, { id: channel.value.id, name: channel.value.name }, { email: toValue(email), group: who.customerGroup, companies: companyKeys(who) }, localMinuteKey(Date.now()), customersByNameIn(toValue(accountId))) : []
     return left.value ? listsWithoutTax(fitting, left.value.ratePct, currency.value) : fitting
   })
   const termsFor = (line: { productId: number; variantId?: number }, usual: string) => termsOf(lists.value, usual, currency.value, line.productId, line.variantId)

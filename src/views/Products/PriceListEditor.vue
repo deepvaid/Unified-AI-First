@@ -286,7 +286,7 @@ async function save(status: 'Draft' | 'Active') {
 
         <v-card id="who-gets-it" variant="flat" border rounded="lg" class="pe-card">
           <MpFormSection :heading-level="2" title="Who gets these prices" required />
-          <WhoForChooser v-model="who" :account-id="accountId" :error="left.who ? whoError : ''" />
+          <WhoForChooser v-model="who" :account-id="accountId" :store="form.salesChannel" :error="left.who ? whoError : ''" />
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="pe-card">
