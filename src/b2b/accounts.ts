@@ -98,7 +98,7 @@ export function emptyRecords(): CompanyRecords {
 export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
   return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, lists: kept.lists ?? seeded.lists, quotes: kept.quotes ?? seeded.quotes, repeats: kept.repeats ?? seeded.repeats,
     fields: kept.fields ?? seeded.fields, own: kept.own ?? seeded.own, inbox: kept.inbox ?? seeded.inbox, reminders: kept.reminders ?? seeded.reminders,
-    invoices: [...kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })), ...seeded.invoices.filter(s => !kept.invoices.some(i => i.orderId === s.orderId))] }
+    invoices: [...seeded.invoices.filter(s => !kept.invoices.some(i => i.orderId === s.orderId)), ...kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount }))] }
 }
 
 export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {

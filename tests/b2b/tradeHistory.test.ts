@@ -56,6 +56,6 @@ test('invoices a browser kept at the earlier sample prices follow the orders; ev
   kept.invoices.push(own)
   const read = atSamplePrices(kept, seeded)
   assert.deepEqual(read.invoices[1], { ...kept.invoices[1], amount: seeded.invoices[1]!.amount })
-  assert.deepEqual(read.invoices[3], own)
+  assert.deepEqual(read.invoices.at(-1), own)
   assert.deepEqual({ ...read, invoices: [] }, { ...kept, invoices: [] })
 })
