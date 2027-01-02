@@ -1077,6 +1077,7 @@ export const mp_component_menu_itemHeight = `36px`
 export const mp_component_menu_itemPaddingBlock = `6px`
 export const mp_component_menu_railWidth = `200px`
 export const mp_component_menu_formWidth = `320px`
+export const mp_component_menu_listWidth = `384px`
 export const mp_component_menu_panelWidth = `360px`
 export const mp_component_menu_panelMaxHeight = `420px`
 export const mp_component_bubble_maxWidth = `88%`

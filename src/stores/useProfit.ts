@@ -353,6 +353,7 @@ export const useProfitStore = defineStore('profit', () => {
 
   return {
     inputs,
+    sales,
     grossProfitOn,
     ownerView, viewFor,
     targets, hasGoals, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,

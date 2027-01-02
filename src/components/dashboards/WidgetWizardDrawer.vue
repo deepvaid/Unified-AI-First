@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
@@ -26,6 +27,7 @@ const props = defineProps<{
 
 const dashboardsStore = useDashboardsStore()
 const copilot = useCopilotStore()
+const router = useRouter()
 
 const stage = ref<WizardStage>('pick')
 const draft = ref<DashboardWidgetDraft | null>(null)
@@ -119,6 +121,16 @@ function handleCreateWithAi() {
   copilot.open()
 }
 
+/** On to the widget builder: for a new widget, or to change what this one shows. */
+function openBuilder() {
+  const params = { accountId: props.accountId, dashboardId: props.dashboardId }
+  const widgetId = props.initialDraft?.widgetId
+  const from = draft.value?.metricId
+  draft.value = null
+  model.value = false
+  router.push(widgetId ? { name: 'WidgetBuilderEdit', params: { ...params, widgetId } } : { name: 'WidgetBuilder', params, query: from ? { from } : {} })
+}
+
 function handleDraftUpdate(next: DashboardWidgetDraft) {
   draft.value = next
 }
@@ -184,6 +196,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
         v-if="stage === 'pick'"
         @select="handleLibrarySelect"
         @create-with-ai="handleCreateWithAi"
+        @build="openBuilder"
       />
 
       <WidgetEditStep
@@ -192,6 +205,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
         :draft="draft"
         :filters="dashboardFilters"
         @update:draft="handleDraftUpdate"
+        @build="openBuilder"
       />
     </div>
 

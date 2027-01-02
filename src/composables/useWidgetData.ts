@@ -11,6 +11,7 @@ import { useProfitStore } from '@/stores/useProfit'
 import { useRetailStore, STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
+import { useWidgetFactsStore } from '@/stores/useWidgetFacts'
 import { replyDue } from '@/service/replies'
 import {
   DOTTED_BLUES,
@@ -35,7 +36,7 @@ import type {
 } from '@/stores/dashboards/types'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { localDateKey, parseLocalDateKey } from '@/utils/localDate'
-import { splitWhole } from '@/utils/splitWhole'
+import { hourLabel, spreadAcrossHours } from '@/stores/dashboards/hours'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { addDays, canCompare, comparedWith, daysAgo, figureChange, getDateWindow, groupDays, groupValues, profitLine, shortDate, startOfDay, type DateWindow } from '@/stores/dashboards/period'
 import { IN_STORE, SOURCES } from '@/business/attribution'
@@ -158,24 +159,6 @@ function sliceOnce<T>(records: T[], dateGetter: (record: T) => Date, window: Dat
   return { current, previous }
 }
 
-/**
- * Intraday shape for one-day windows (Today / Yesterday). The mock orders carry a
- * calendar date only, so a single day would plot as one point; instead the day's
- * total is spread across 24 hourly buckets on a retail curve — quiet overnight,
- * a late-morning peak, an evening peak — the way Shopify's hourly view reads.
- * Weights sum to 1, so every total is preserved exactly.
- */
-const INTRADAY_WEIGHTS = [
-  0.6, 0.4, 0.3, 0.25, 0.25, 0.35, 0.6, 1.1, 1.9, 2.8, 3.4, 3.7,
-  3.6, 3.3, 3.1, 3.0, 3.2, 3.6, 4.1, 4.4, 4.0, 3.2, 2.1, 1.2,
-].map((w, _, all) => w / all.reduce((sum, value) => sum + value, 0))
-
-/** Spread a day total over 24 hours; integer totals stay integers (largest remainder). */
-function spreadAcrossHours(total: number): number[] {
-  if (Number.isInteger(total)) return splitWhole(total, INTRADAY_WEIGHTS)
-  return INTRADAY_WEIGHTS.map((w) => Math.round(total * w * 100) / 100)
-}
-
 /** True when the window is a single calendar day and series switch to hourly buckets. */
 function isHourlyWindow(window: DateWindow): boolean {
   return window.days === 1
@@ -183,7 +166,7 @@ function isHourlyWindow(window: DateWindow): boolean {
 
 /**
  * Value buckets for the current and previous windows: one per day, or 24 hourly
- * buckets when the window is a single day (see INTRADAY_WEIGHTS).
+ * buckets when the window is a single day (src/stores/dashboards/hours.ts).
  */
 function bucketDaily<T>(
   records: T[],
@@ -219,12 +202,6 @@ function signedPct(current: number, previous: number): { text: string; positive:
 function sendLabel(sentDate: string | null | undefined): string {
   const date = parseLocalDateKey(sentDate)
   return Number.isNaN(date.getTime()) ? '--' : shortDate(date)
-}
-
-/** "12am" … "11pm" — the hourly axis for a one-day window. */
-function hourLabel(hour: number): string {
-  const h12 = hour % 12 === 0 ? 12 : hour % 12
-  return `${h12}${hour < 12 ? 'am' : 'pm'}`
 }
 
 /** Five evenly spaced "Jul 3"-style labels across the current window ("12am" … "11pm" for one day). */
@@ -274,6 +251,7 @@ export function useWidgetData(
   const data = computed<DashboardWidgetData>(() => {
     const widget = toValue(widgetRef)
     const filters = toValue(filtersRef)
+    if (widget.query) return useWidgetFactsStore().dataFor(widget.query, filters)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
     const offset = daysAgo(dateWindow.currentEnd, new Date())

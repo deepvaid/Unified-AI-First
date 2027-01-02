@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MpIllustration from '@/components/MpIllustration.vue'
 import { computed, ref } from 'vue'
 import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
 import type {
@@ -9,6 +10,7 @@ import type {
 const emit = defineEmits<{
   select: [entry: DashboardWidgetLibraryEntry]
   createWithAi: []
+  build: []
 }>()
 
 const search = ref('')
@@ -95,6 +97,14 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
       <div class="widget-library__item-body">
         <span class="widget-library__item-title">Create with Da Vinci</span>
         <span class="widget-library__item-description">Describe the widget you want and let AI build it.</span>
+      </div>
+      <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
+    </button>
+    <button type="button" class="widget-library__ai widget-library__ai--plain" @click="emit('build')">
+      <MpIllustration name="build-chart" size="sm" class="widget-library__build-picture" />
+      <div class="widget-library__item-body">
+        <span class="widget-library__item-title">Build your own</span>
+        <span class="widget-library__item-description">Say what to show in a sentence, then pick the chart.</span>
       </div>
       <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
     </button>
@@ -207,6 +217,14 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* Building it yourself is not Da Vinci's work, so it does not wear the tint. */
+.widget-library__ai--plain {
+  border-color: var(--border-subtle);
+  background: var(--surface-primary);
+}
+.widget-library__build-picture {
+  width: var(--mp-space-80);
+}
 .widget-library__ai:hover {
   border-color: rgb(var(--v-theme-secondary));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);

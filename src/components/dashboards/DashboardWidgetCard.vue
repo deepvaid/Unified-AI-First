@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, provide, ref, toRef } from 'vue'
 import { useRouter } from 'vue-router'
-import { CHART_PALETTE_OVERRIDE, WIDGET_THEME_OVERRIDES } from '@/plugins/chartPalette'
+import { CHART_PALETTE_OVERRIDE, WIDGET_THEME_OVERRIDES, useChartTheme } from '@/plugins/chartPalette'
 import { useWidgetData } from '@/composables/useWidgetData'
 import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
-import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
+import { DASHBOARD_SOURCE_META, getWidgetDescriptor } from '@/stores/dashboards/metricCatalog'
 import { comparedWith, getDateWindow, rangeText } from '@/stores/dashboards/period'
 import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '@/stores/dashboards/rangeLabels'
+import { canPickColor } from '@/widgetBuilder/query'
 import type { DashboardAttentionItem, DashboardFilterState, DashboardInsightItem, DashboardWidget } from '@/stores/dashboards/types'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
@@ -68,7 +69,16 @@ const bodyEl = ref<HTMLElement | null>(null)
 // CHART_PALETTE_OVERRIDE; everywhere else the computed is undefined and the
 // widgets fall back to the global theme.
 const widgetThemeOverrides = inject(WIDGET_THEME_OVERRIDES, undefined)
-provide(CHART_PALETTE_OVERRIDE, computed(() => widgetThemeOverrides?.value?.[props.widget.metricId]))
+// A widget from the builder can have one color of its own. Its bars have one in any case: a ready-made
+// chart colors each bar by its place, which runs out of colors with the twenty a built one can have.
+const { theme: chartTheme } = useChartTheme()
+const builtTheme = computed(() => {
+  const { query } = props.widget
+  if (!query || !canPickColor(query) || (query.color === null && query.chart !== 'bar' && query.chart !== 'column')) return undefined
+  const { series } = chartTheme.value
+  return { ...chartTheme.value, series: series.map(() => series[query.color ?? 0] ?? series[0]!) }
+})
+provide(CHART_PALETTE_OVERRIDE, computed(() => builtTheme.value ?? widgetThemeOverrides?.value?.[props.widget.metricId]))
 
 // Trend/Compare toggle for the channel-trend widget: "Compare" renders the same
 // generated channel data as one bar per channel. Card-local view state only —
@@ -84,7 +94,12 @@ const effectiveWidget = computed<DashboardWidget>(() => (
 // A change of date range reaches the cards one at a time, the ones on screen first: all of them
 // recomputing and eight charts redrawing in one update held the page for about a second. The
 // card's labels follow the same value, so they never name a range its figures do not show yet.
-const filters = useStaggeredValue(() => props.filters, () => bodyEl.value)
+const dashboardFilters = useStaggeredValue(() => props.filters, () => bodyEl.value)
+/** The dates on the card: the dashboard's, or a built widget's own. */
+const filters = computed<DashboardFilterState>(() => {
+  const range = props.widget.query?.range
+  return range ? { ...dashboardFilters.value, rangePreset: range } : dashboardFilters.value
+})
 const { data } = useWidgetData(effectiveWidget, filters)
 const { size: bodySize } = useElementSize(bodyEl)
 
@@ -96,7 +111,7 @@ const isKpiWidget = computed(() => data.value.kind === 'kpi')
 // (drag grip + menu) is used instead — same treatment as KPI cards.
 const bespokeHeader = computed(() => ['metric_explorer', 'tabs', 'attention'].includes(props.widget.type))
 const hasFloatingActions = computed(() => !props.preview && props.showActions)
-const metricDescriptor = computed(() => getMetricDescriptor(props.widget.metricId))
+const metricDescriptor = computed(() => getWidgetDescriptor(props.widget))
 const metricIcon = computed(() => metricDescriptor.value?.icon ?? '')
 const GRAIN_LABELS = { hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 const kpiComparisonLabel = computed(() => {
@@ -106,6 +121,8 @@ const kpiComparisonLabel = computed(() => {
 // What the card covers instead of the dashboard's dates, for a widget that does not follow them —
 // "Last 30 days" over an all-time list, or over the last 7 campaign sends, was a lie.
 const basisLabel = computed(() => {
+  const ownRange = props.widget.query?.range
+  if (ownRange) return DASHBOARD_RANGE_LABELS[ownRange]
   const basis = metricDescriptor.value?.timeBasis
   if (!basis) return ''
   if (basis === 'sends' && data.value.kind === 'series') return `Last ${data.value.labels.length} sends`
@@ -124,7 +141,9 @@ const widgetSubtitle = computed(() => {
   const grain = data.value.kind === 'series' && data.value.grain ? GRAIN_LABELS[data.value.grain] : ''
   const against = 'comparedWith' in data.value && data.value.comparedWith ? `compared to ${data.value.comparedWith}` : ''
   const note = [grain, against].filter(Boolean).join(', ')
-  const covers = props.widget.subtitle || basisLabel.value || (grain ? '' : rangeLabel.value)
+  // Dates of its own are always said, beside what the widget was narrowed to.
+  const own = props.widget.query?.range ? basisLabel.value : ''
+  const covers = [own, props.widget.subtitle].filter(Boolean).join(' · ') || basisLabel.value || (grain ? '' : rangeLabel.value)
   if (!covers || !note) return covers || note
   return `${covers} · ${note.charAt(0).toLowerCase()}${note.slice(1)}`
 })
@@ -132,6 +151,9 @@ const widgetSubtitle = computed(() => {
 // screen, and its title does not say so already ("Sales Today").
 const kpiBasis = computed(() => {
   const label = basisLabel.value
+  const { query, subtitle } = props.widget
+  // Its own dates first: the line is one line long, and what it is filtered by can be cut.
+  if (query) return [query.range !== dashboardFilters.value.rangePreset && label, subtitle].filter(Boolean).join(' · ')
   // "Yesterday $2,527" under a figure says it is today's.
   if (metricDescriptor.value?.timeBasis === 'today' && data.value.kind === 'kpi' && data.value.delta !== null) return ''
   const said = label === rangeLabel.value || props.widget.title.toLowerCase().includes(label.toLowerCase())

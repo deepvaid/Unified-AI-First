@@ -26,9 +26,9 @@ export function formatCompactValue(value: number, unit: NumericUnit): string {
   return `${prefix}${text}k`
 }
 
-/** Full tooltip/legend form: "$12,847", "42.3%", "12,847". */
+/** Full tooltip/legend form: "$12,847", "42.3%", "12,847". An average keeps a decimal: "1.8". */
 export function formatFullValue(value: number, unit: NumericUnit): string {
   if (unit === 'currency') return formatCurrency(value)
   if (unit === 'percent') return formatPercent(value)
-  return formatNumber(value)
+  return formatNumber(value, Math.abs(value) < 1000 ? 1 : 0)
 }
