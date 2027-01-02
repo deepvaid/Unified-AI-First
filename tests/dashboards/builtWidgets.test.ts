@@ -27,11 +27,13 @@ const { useDashboardsStore } = await import('@/stores/useDashboards')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { useRefundsStore } = await import('@/stores/useRefunds')
-const { getMetricDescriptor, getWidgetDescriptor } = await import('@/stores/dashboards/metricCatalog')
+const { allMetrics, getMetricDescriptor, getWidgetDescriptor } = await import('@/stores/dashboards/metricCatalog')
 const { BUILDER_SOURCES, CHARTS, SOURCE_IDS, newQuery, settle, TIME } = await import('@/widgetBuilder/query')
 const { figureText } = await import('@/widgetBuilder/run')
 const { MAPPED_METRICS, queryFromDraft } = await import('@/widgetBuilder/fromMetric')
 const { WIDGET_LIBRARY } = await import('@/stores/dashboards/widgetLibrary')
+const { rowsOfWidget } = await import('@/stores/dashboards/widgetCsv')
+const { datesFromQuery, reportQueryOf } = await import('@/utils/reportDates')
 const { hasSketch, sketchOfWidget } = await import('@/stores/dashboards/widgetSketch')
 type Filters = import('@/stores/dashboards/types').DashboardFilterState
 type Widget = import('@/stores/dashboards/types').DashboardWidget
@@ -101,11 +103,46 @@ test('refunds by reason come to the Refunds report\'s total', () => {
 })
 
 test('every ready-made widget can be drawn on its card, and is named for what it shows', () => {
-  for (const { id, title, type, metricId } of WIDGET_LIBRARY) {
-    const data = useWidgetData({ metricId, type } as Widget, filters()).data.value
+  for (const { id, title, type, metricId, query } of WIDGET_LIBRARY) {
+    const data = useWidgetData({ metricId, type, query } as Widget, filters()).data.value
     assert.ok(hasSketch(sketchOfWidget(type, data)), `${id}: ${data.kind}`)
     if (metricId === 'commerce_recent_orders') assert.equal(title, 'Recent orders')
   }
+})
+
+test('every ready-made widget can be added, and any removed one added again', () => {
+  const accountId = useAccountsStore().activeId
+  const store = useDashboardsStore()
+  const dashboard = store.createDashboard(accountId, 'Every widget')!
+  for (const entry of WIDGET_LIBRARY) {
+    const { metricId, type, title, dataSource, drilldown, chartVariant, query } = entry
+    assert.equal(store.addWidgetBlocker(accountId, { dashboardId: dashboard.id, metricId, type, title, dataSource, drilldown, chartVariant, query }), null, entry.id)
+  }
+  assert.equal(new Set(WIDGET_LIBRARY.map((entry) => entry.id)).size, WIDGET_LIBRARY.length)
+  const offered = new Set(WIDGET_LIBRARY.map((entry) => entry.metricId))
+  for (const { id } of allMetrics()) assert.ok(offered.has(id), `${id} is not in Add widget`)
+  store.deleteDashboard(accountId, dashboard.id)
+})
+
+test('a widget\'s file holds what its card shows', () => {
+  for (const { id, title, type, metricId, query } of WIDGET_LIBRARY) {
+    const data = useWidgetData({ metricId, type, query } as Widget, filters()).data.value
+    const file = rowsOfWidget(title, data)
+    if (data.kind === 'palette') { assert.equal(file, null); continue }
+    assert.ok(file && file.rows.length, id)
+    for (const row of file.rows) assert.equal(row.length, file.columns.length, `${id}: a cell without a column`)
+  }
+})
+
+test('a report opens on the days of the card', () => {
+  assert.deepEqual(reportQueryOf('SalesSummary', filters()), { range: 'Last 30 days' })
+  const yesterday = reportQueryOf('CampaignReports', filters({ rangePreset: 'yesterday' }))!
+  assert.equal(yesterday.range, 'Custom')
+  assert.equal(yesterday.from, yesterday.to)
+  assert.deepEqual(datesFromQuery(yesterday as never, { preset: 'This year' }), { preset: 'Custom', from: yesterday.from, to: yesterday.to })
+  assert.equal(reportQueryOf('SalesOrders', filters()), undefined, 'a list without dates is opened as it is')
+  assert.deepEqual(datesFromQuery({}, { preset: 'This year' }), { preset: 'This year' })
+  assert.deepEqual(datesFromQuery({ range: 'Last week' }, { preset: 'This year' }), { preset: 'This year' }, 'an address written by hand')
 })
 
 test('a list shows the figure its choice gives, filters and dates included', () => {

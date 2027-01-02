@@ -5,6 +5,7 @@ import { orderStatusOf } from '@/commerce/orderRules'
 import type { Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
+import { datesFromQuery } from '@/utils/reportDates'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -32,7 +33,7 @@ const filterStatusQuickFilter = {
   label: 'Status',
   options: (['Completed', 'Processing', 'Cancelled', 'Refunded', 'On Hold']).map((v) => ({ label: v, value: v })),
 }
-const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
+const dateRange = ref<DateRangeValue>(datesFromQuery(useRoute().query, { preset: 'Last 30 days' }))
 const { loading } = useInitialLoad()
 
 // Order number + customer identify the row and always show; amount, status and

@@ -11,6 +11,8 @@ const props = defineProps<{
   entry: DashboardWidgetLibraryEntry
   /** The dashboard's dates. */
   filters: DashboardFilterState
+  /** What the account would need to have it: "Marketing". */
+  needs?: string
 }>()
 
 const emit = defineEmits<{ select: [] }>()
@@ -21,19 +23,19 @@ const { data } = useWidgetData(
   () => props.filters,
 )
 const sketch = computed(() => {
-  const drawn = seen.value ? sketchOfWidget(props.entry.type, data.value) : null
+  const drawn = seen.value && !props.needs ? sketchOfWidget(props.entry.type, data.value) : null
   return hasSketch(drawn) ? drawn : null
 })
 </script>
 
 <template>
-  <button v-intersect.once="{ handler: (isIn: boolean) => { seen ||= isIn }, options: { rootMargin: '200px' } }" type="button" class="library-card" @click="emit('select')">
+  <button v-intersect.once="{ handler: (isIn: boolean) => { seen ||= isIn }, options: { rootMargin: '200px' } }" type="button" class="library-card" :class="{ 'library-card--locked': needs }" :aria-disabled="!!needs || undefined" @click="!needs && emit('select')">
     <span class="library-card__view" aria-hidden="true">
       <WidgetSketchView v-if="sketch" :sketch="sketch" />
-      <v-icon v-else-if="seen" size="24" class="library-card__icon">{{ entry.icon }}</v-icon>
+      <v-icon v-else-if="seen || needs" size="24" class="library-card__icon">{{ needs ? 'lock' : entry.icon }}</v-icon>
     </span>
     <span class="library-card__title">{{ entry.title }}</span>
-    <span class="library-card__description">{{ entry.description }}</span>
+    <span class="library-card__description">{{ needs ? `Comes with ${needs}, which this account does not have.` : entry.description }}</span>
   </button>
 </template>
 
@@ -61,6 +63,19 @@ const sketch = computed(() => {
 .library-card:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.library-card--locked {
+  border-style: dashed;
+  cursor: default;
+}
+
+.library-card--locked:hover {
+  border-color: var(--border-subtle);
+}
+
+.library-card--locked .library-card__title {
+  color: var(--text-muted);
 }
 
 .library-card__view {

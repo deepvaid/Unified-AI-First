@@ -2,14 +2,21 @@
 // Step 1 of Add widget: two ways to make a widget, side by side, then the ready-made ones, each drawn with what
 // it would show on this dashboard.
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpIllustration from '@/components/MpIllustration.vue'
+import { addBlockerMessage } from '@/davinci/widgetRequest'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { DASHBOARD_SOURCE_META, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
-import type { DashboardFilterState, DashboardWidgetLibraryEntry } from '@/stores/dashboards/types'
+import type { DashboardFilterState, DashboardWidgetBlocker, DashboardWidgetLibraryEntry } from '@/stores/dashboards/types'
 import WidgetLibraryCard from './WidgetLibraryCard.vue'
 
-defineProps<{
+const props = defineProps<{
+  accountId: string
   /** The dashboard's dates: the cards show its figures. */
   filters: DashboardFilterState
+  /** Why the dashboard takes no more widgets, whichever is chosen. */
+  blocker?: DashboardWidgetBlocker | null
 }>()
 
 const emit = defineEmits<{
@@ -37,6 +44,10 @@ const found = computed(() => {
     && (!asked || `${entry.title} ${entry.description}`.toLowerCase().includes(asked)))
 })
 
+/** The cloud a widget needs and the account does not have. */
+const account = computed(() => useAccountsStore().accounts.find((entry) => entry.id === props.accountId))
+const needsOf = (entry: DashboardWidgetLibraryEntry) => (isDashboardSourceAvailable(entry.dataSource, account.value) ? undefined : DASHBOARD_SOURCE_META[entry.dataSource].label)
+
 /** Another list starts at its top: the cards may have been scrolled far past it. */
 const start = useTemplateRef('start')
 const find = useTemplateRef('find')
@@ -49,17 +60,19 @@ const groups = computed(() => {
   const browsing = category.value === 'all' && !search.value?.trim()
   if (!browsing) {
     const label = category.value === 'all' ? 'Found' : CATEGORIES.find((entry) => entry.key === category.value)!.label
-    return [{ key: 'found', label, items: [...found.value].sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended)) }]
+    return [{ key: 'found', label, items: [...found.value].sort((a, b) => Number(!!needsOf(a)) - Number(!!needsOf(b)) || Number(!!b.recommended) - Number(!!a.recommended)) }]
   }
   return [
-    { key: 'recommended', label: 'Recommended', items: found.value.filter((entry) => entry.recommended) },
-    ...CATEGORIES.map(({ key, label }) => ({ key, label, items: found.value.filter((entry) => entry.category === key && !entry.recommended) })),
+    { key: 'recommended', label: 'Recommended', items: found.value.filter((entry) => entry.recommended && !needsOf(entry)) },
+    ...CATEGORIES.map(({ key, label }) => ({ key, label, items: found.value.filter((entry) => entry.category === key && !entry.recommended && !needsOf(entry)) })),
+    { key: 'locked', label: 'Not on this account’s plan', items: found.value.filter(needsOf) },
   ].filter((group) => group.items.length)
 })
 </script>
 
 <template>
   <div class="widget-library">
+    <MpAlert v-if="blocker" tone="warning" title="This dashboard takes no more widgets" class="mb-4">{{ addBlockerMessage(blocker) }}</MpAlert>
     <div class="widget-library__ways">
       <button type="button" class="widget-library__way" @click="emit('createWithAi')">
         <MpIllustration name="ask-davinci" plain class="widget-library__picture" />
@@ -109,7 +122,7 @@ const groups = computed(() => {
     <section v-for="group in found.length ? groups : []" :key="group.key" class="widget-library__group" :aria-labelledby="`widget-library-${group.key}`">
       <h4 :id="`widget-library-${group.key}`" class="widget-library__group-title">{{ group.label }} <span>{{ group.items.length }}</span></h4>
       <div class="widget-library__cards">
-        <WidgetLibraryCard v-for="entry in group.items" :key="entry.id" :entry="entry" :filters="filters" @select="emit('select', entry)" />
+        <WidgetLibraryCard v-for="entry in group.items" :key="entry.id" :entry="entry" :filters="filters" :needs="needsOf(entry)" @select="emit('select', entry)" />
       </div>
     </section>
   </div>

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-widget-cases',
+    date: '2027-01-02',
+    title: 'More widgets, and more to do with each one',
+    body: 'Add widget offers 112 ready-made widgets, among them Top products, Return rate, New customers and Revenue by brand, and shows the ones the plan does not have as locked. Each card’s menu downloads its figures as CSV and says how they are worked out, and View report opens the same days. A full dashboard says so before you choose.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'widget-builder',
     date: '2027-01-02',
     title: 'Build your own widget',

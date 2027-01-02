@@ -28,6 +28,7 @@ import type {
   DashboardWidgetDraft,
 } from '@/stores/dashboards/types'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useLiveAgo } from '@/composables/useRelativeTime'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useToast } from '@/composables/useToast'
@@ -463,7 +464,10 @@ function duplicateCurrentDashboard() {
   if (duplicate) navigateToDashboard(duplicate)
 }
 
+/** When the widget that has waited longest was read, so the line is never newer than a card. */
+const syncedLabel = useLiveAgo(computed(() => activeDashboard.value?.widgets.map((widget) => widget.lastRefreshedAt).filter((at) => !!at).sort()[0]))
 function refreshDashboard() {
+  if (activeDashboard.value) dashboardsStore.refreshDashboard(accountId.value, activeDashboard.value.id)
   showDashboardNotice('Dashboard data refreshed.')
 }
 
@@ -768,7 +772,7 @@ function toggleFavoriteActive() {
         <div class="dashboard-page-header__filters-right">
           <div class="dashboard-page-header__status">
             <span class="dashboard-page-header__dot" />
-            <span>Live &middot; synced 2 min ago</span>
+            <span>Updated {{ syncedLabel || 'just now' }}</span>
           </div>
           <v-btn
             icon="refresh-cw"

@@ -20,7 +20,7 @@ It emits \`select\` (a \`DashboardWidgetLibraryEntry\`), \`createWithAi\` and \`
       },
     },
   },
-  args: { filters: { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' } },
+  args: { accountId: '2000290', filters: { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' } },
   render: (args) => ({
     components: { WidgetLibraryStep },
     setup() {
@@ -41,6 +41,11 @@ type Story = StoryObj<typeof meta>
 
 /** Every widget: the recommended ones first, then the rest by where they come from. */
 export const Default: Story = {}
+
+/** A dashboard with as many widgets as it can hold says so first. */
+export const FullDashboard: Story = {
+  args: { blocker: { reason: 'dashboard-full', limit: 32, dashboardName: 'Commerce Overview' } },
+}
 
 /** One cloud's widgets. */
 export const FilteredByCategory: Story = {

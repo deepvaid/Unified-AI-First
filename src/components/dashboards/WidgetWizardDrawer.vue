@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
+import MpAlert from '@/components/MpAlert.vue'
+import { addBlockerMessage } from '@/davinci/widgetRequest'
+import { getWidgetDescriptor } from '@/stores/dashboards/metricCatalog'
 import type {
   DashboardFilterState,
   DashboardWidgetDraft,
@@ -11,6 +13,7 @@ import type {
 } from '@/stores/dashboards/types'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useDashboardsStore } from '@/stores/useDashboards'
+import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
 import WidgetLibraryStep from './wizard/WidgetLibraryStep.vue'
 import WidgetEditStep from './wizard/WidgetEditStep.vue'
 
@@ -30,6 +33,8 @@ const copilot = useCopilotStore()
 const router = useRouter()
 
 const stage = ref<WizardStage>('pick')
+/** The ready-made widget that was chosen: the builder opens the same one. */
+const chosen = ref<DashboardWidgetLibraryEntry | null>(null)
 const draft = ref<DashboardWidgetDraft | null>(null)
 
 const isEditing = computed(() => Boolean(props.initialDraft?.widgetId))
@@ -60,6 +65,7 @@ function libraryEntryToDraft(entry: DashboardWidgetLibraryEntry): DashboardWidge
     metricId: entry.metricId,
     drilldown: entry.drilldown,
     chartVariant: entry.chartVariant,
+    query: entry.query,
   }
 }
 
@@ -111,6 +117,7 @@ function discardDraftAndClose() {
 }
 
 function handleLibrarySelect(entry: DashboardWidgetLibraryEntry) {
+  chosen.value = entry
   draft.value = libraryEntryToDraft(entry)
   stage.value = 'edit'
 }
@@ -125,10 +132,11 @@ function handleCreateWithAi() {
 function openBuilder() {
   const params = { accountId: props.accountId, dashboardId: props.dashboardId }
   const widgetId = props.initialDraft?.widgetId
-  const from = draft.value?.metricId
+  const from = draft.value?.query ? undefined : draft.value?.metricId
+  const ready = draft.value?.query ? chosen.value?.id : undefined
   draft.value = null
   model.value = false
-  router.push(widgetId ? { name: 'WidgetBuilderEdit', params: { ...params, widgetId } } : { name: 'WidgetBuilder', params, query: from ? { from } : {} })
+  router.push(widgetId ? { name: 'WidgetBuilderEdit', params: { ...params, widgetId } } : { name: 'WidgetBuilder', params, query: { from, ready } })
 }
 
 function handleDraftUpdate(next: DashboardWidgetDraft) {
@@ -138,7 +146,7 @@ function handleDraftUpdate(next: DashboardWidgetDraft) {
 function persist(): boolean {
   const current = draft.value
   if (!current) return false
-  const descriptor = getMetricDescriptor(current.metricId)
+  const descriptor = getWidgetDescriptor(current)
   if (!descriptor) return false
 
   const payload: DashboardWidgetDraft = {
@@ -180,6 +188,14 @@ function handleSave() {
   }
 }
 
+/** Why it cannot be added, said before the button is pressed: a full dashboard used to close the drawer without a word. */
+const blocker = computed(() => {
+  if (isEditing.value || !model.value) return null
+  return dashboardsStore.addWidgetBlocker(props.accountId, draft.value ?? libraryEntryToDraft(WIDGET_LIBRARY[0]!))
+})
+/** What stops every widget, not only the one in hand. */
+const fullBlocker = computed(() => (blocker.value && blocker.value.reason !== 'unsupported' ? blocker.value : null))
+
 const editPrimaryLabel = computed(() => (isEditing.value ? 'Save changes' : 'Add to dashboard'))
 
 const showFooterPrimary = computed(() => stage.value === 'edit')
@@ -194,14 +210,17 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
     <div class="widget-wizard">
       <WidgetLibraryStep
         v-if="stage === 'pick'"
+        :account-id="accountId"
         :filters="dashboardFilters"
+        :blocker="fullBlocker"
         @select="handleLibrarySelect"
         @create-with-ai="handleCreateWithAi"
         @build="openBuilder"
       />
 
+      <MpAlert v-if="stage === 'edit' && blocker" tone="warning" title="This widget can’t be added" class="mb-4">{{ addBlockerMessage(blocker) }}</MpAlert>
       <WidgetEditStep
-        v-else-if="stage === 'edit' && draft"
+        v-if="stage === 'edit' && draft"
         :account-id="accountId"
         :draft="draft"
         :filters="dashboardFilters"
@@ -228,6 +247,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
         color="primary"
         variant="flat"
         class="text-none"
+        :disabled="!!blocker"
         @click="handleSave"
       >
         {{ editPrimaryLabel }}

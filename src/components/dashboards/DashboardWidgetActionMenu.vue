@@ -9,15 +9,20 @@ const props = withDefaults(defineProps<{
   currentSize?: WidgetSize | null
   /** Which ways the widget can still be moved. Leave it out where widgets cannot be. */
   movable?: { earlier: boolean; later: boolean }
+  /** Whether it has figures to put in a file. */
+  downloadable?: boolean
 }>(), {
   currentSize: null,
   movable: undefined,
+  downloadable: true,
 })
 
 const emit = defineEmits<{
   expand: []
   edit: []
   viewReport: []
+  download: []
+  about: []
   move: [by: -1 | 1]
   resize: [size: WidgetSize]
   remove: []
@@ -34,6 +39,8 @@ function onResize(size: string | null) {
   <MpMenuItem icon="maximize-2" title="Expand" @click="emit('expand')" />
   <MpMenuItem icon="pencil" title="Edit" @click="emit('edit')" />
   <MpMenuItem icon="arrow-up-right" title="View report" @click="emit('viewReport')" />
+  <MpMenuItem icon="download" title="Download CSV" :disabled="!downloadable" @click="emit('download')" />
+  <MpMenuItem icon="info" title="How it’s worked out" @click="emit('about')" />
   <v-divider class="my-1" />
   <template v-if="movable">
     <MpMenuItem icon="arrow-up" title="Move earlier" :disabled="!movable.earlier" @click="emit('move', -1)" />
