@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { retailPriceFor } from '@/b2b/pricing'
+import { priceNameOf, retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal, zero } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
@@ -510,6 +510,7 @@ onBeforeUnmount(() => {
           :price="storefront.formatMoney(asMoney(price.price))"
           :compare-at="storefront.formatMoney(asMoney(usualPrice))"
           :from="price.from"
+          :trade-name="priceNameOf(product)"
           trade
         />
         <StorefrontProductPrice

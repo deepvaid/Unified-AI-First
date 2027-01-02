@@ -10,8 +10,8 @@ import { catalogFor, hasPriceRange, isAvailable, lowestPrice, storesWithOwnCatal
 import { formatStorePrice } from '@/storefront/price'
 import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront/listing'
 import { roundForDisplay } from '@/subscriptions/plans'
-import { withTradePrices } from '@/b2b/pricing'
-import { tradeDiscountOn } from './storefrontTrade'
+import { YOUR_PRICE, withTradePrices } from '@/b2b/pricing'
+import { priceListOn } from './storefrontTrade'
 
 // What a storefront sells. A store with products assigned to it (Vitaheal (demo)) sells
 // those. The others share the account's published Commerce products: a stand-in,
@@ -27,10 +27,10 @@ export function storefrontProducts(products: Product[], channelId: string): Prod
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue, nor does a signed-up account's.
   const sold = catalogFor(products, channelId, sellsOnlyItsOwn(channel))
-  const pct = tradeDiscountOn(channelId)
-  if (!pct) return sold
+  const priceList = priceListOn(channelId)
+  if (!priceList) return sold
   const currency = channel?.webStore?.currency ?? 'USD'
-  return sold.map((product) => withTradePrices(product, pct, currency))
+  return sold.map((product) => withTradePrices(product, priceList.pct, currency, priceList.forCustomer ? YOUR_PRICE : undefined))
 }
 
 // A product's address; the rule lives in src/storefront/handles.ts and is still exported from here.

@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useProductExtrasStore, type PricingConfiguration } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useToast } from '@/composables/useToast'
+import { useCommercePlan } from '@/composables/useCommercePlan'
+import { waitingOnPlan, whoForText } from '@/b2b/whoFor'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -35,6 +37,13 @@ const { loading } = useInitialLoad()
 const accountId = computed(() => String(route.params.accountId))
 const basePath = computed(() => `/commerce/${accountId.value}/price-lists`)
 
+const { planName, customersByName } = useCommercePlan(accountId)
+/** On a plan without customers by name, those on a list get nothing by it. */
+function waitingText(list: PricingConfiguration): string {
+  const waiting = waitingOnPlan(list, customersByName.value)
+  return waiting === 'no' ? '' : `${waiting === 'all' ? 'Nobody gets it' : 'Customers by name don’t get it'} on ${planName.value}`
+}
+
 const search = ref('')
 // Status is the promoted filter: a multi-select pill in the toolbar rather
 // than a single-value select, so several values can be compared at once.
@@ -49,7 +58,7 @@ const channelFilter = ref<'All channels' | string>('All channels')
 const headers = [
   { title: 'Title', key: 'title', sortable: true, minWidth: '256px' },
   { title: 'Sales channel', key: 'salesChannel', sortable: true, hideBelow: 'lg' as const },
-  { title: 'Audience', key: 'audienceValue', hideBelow: 'lg' as const },
+  { title: 'Who gets it', key: 'audienceValue', hideBelow: 'lg' as const },
   { title: 'Schedule', key: 'startDate', sortable: true, hideBelow: 'md' as const },
   { title: 'Adjustment', key: 'percentage', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'md' as const },
@@ -71,7 +80,7 @@ const channels = computed(() => {
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   return store.pricingConfigurations.filter((p) => {
-    const byTerm = !term || p.title.toLowerCase().includes(term) || (p.audienceValue ?? '').toLowerCase().includes(term)
+    const byTerm = !term || [p.title, p.audienceValue, ...(p.customers ?? []).flatMap(({ name, email, company }) => [name, email, company])].some((text) => text?.toLowerCase().includes(term))
     const byStatus = !statusFilter.value.length || statusFilter.value.includes(p.status)
     const byChannel = channelFilter.value === 'All channels' || p.salesChannel === channelFilter.value
     return byTerm && byStatus && byChannel
@@ -159,7 +168,7 @@ function doDelete() {
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         title="All price lists"
-        search-placeholder="Search title or audience"
+        search-placeholder="Search title or customer"
         :total-count="filtered.length"
         :active-filters="activeFilterEntries"
         :headers="headers"
@@ -195,15 +204,15 @@ function doDelete() {
             <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2">{{ item.title }}</router-link>
             <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate pl-desc">{{ item.description }}</div>
             <!-- Said here where there is no room for the column; one turned off in the column menu stays off. -->
+            <div v-if="folded('audienceValue')" class="text-body-2">{{ whoForText(item) }}</div>
+            <div v-if="folded('audienceValue') && waitingText(item)" class="text-caption pl-waiting">{{ waitingText(item) }}</div>
             <div v-if="folded('percentage')" class="text-body-2">{{ item.adjustment === 'Decrease' ? '−' : '+' }}{{ item.percentage }}%</div>
             <div v-if="folded('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
           </div>
         </template>
         <template #item.audienceValue="{ item }">
-          <span v-if="item.audienceValue" class="text-body-2">
-            {{ item.audienceAttribute }} {{ item.audienceOperator.toLowerCase() }} {{ item.audienceValue }}
-          </span>
-          <span v-else class="text-body-2 text-medium-emphasis">Everyone</span>
+          <span class="text-body-2">{{ whoForText(item) }}</span>
+          <div v-if="waitingText(item)" class="text-caption pl-waiting">{{ waitingText(item) }}</div>
         </template>
         <template #item.startDate="{ item }">
           <span class="text-body-2 text-medium-emphasis">{{ scheduleLabel(item) }}</span>
@@ -257,5 +266,9 @@ function doDelete() {
    a typographic axis, so it needs no layout token (same call as Coupons). */
 .pl-desc {
   max-width: 28ch;
+}
+
+.pl-waiting {
+  color: var(--warn-ink);
 }
 </style>

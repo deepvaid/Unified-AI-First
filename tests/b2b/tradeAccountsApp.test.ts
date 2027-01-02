@@ -127,7 +127,7 @@ test('on load Vitaheal has business accounts on, six applications and its price 
     assert.equal(discountOf(app, id), 0, id)
   }
   // The price lists the page always showed are still there, with Vitaheal's after them.
-  assert.deepEqual(app.extras.pricingConfigurations.map((p) => [p.id, p.salesChannel]), [[1, 'Online Store'], [2, 'Online Store'], [3, 'POS'], [2001, 'Vitaheal (demo)'], [4001, 'Torqline Auto Parts (demo)']])
+  assert.deepEqual(app.extras.pricingConfigurations.map((p) => [p.id, p.salesChannel]), [[1, 'Online Store'], [2, 'Online Store'], [4, 'Online Store'], [3, 'POS'], [2001, 'Vitaheal (demo)'], [4001, 'Torqline Auto Parts (demo)']])
   assert.equal(discountOf(app, VH), 30)
   assert.equal(discountOf(app, VH, 'VIP'), 0)
   assert.deepEqual(tradeNotes(app), [], 'seeded applications are old news')
@@ -451,7 +451,7 @@ test('a store\'s price lists are kept in the browser, so the storefront tab pric
   await settle()
   assert.equal(discountOf(store, VH), 35)
   assert.equal(discountOf(store, VH, 'VIP'), 10)
-  assert.deepEqual(store.extras.pricingConfigurations.map((p) => p.salesChannel), ['Online Store', 'Online Store', 'POS', 'Vitaheal (demo)', 'Vitaheal (demo)', 'Torqline Auto Parts (demo)'])
+  assert.deepEqual(store.extras.pricingConfigurations.map((p) => p.salesChannel), ['Online Store', 'Online Store', 'Online Store', 'POS', 'Vitaheal (demo)', 'Vitaheal (demo)', 'Torqline Auto Parts (demo)'])
   assert.deepEqual(savedBrowser(), saved, 'reading it back writes nothing')
 
   // The merchant ends the list while the storefront is open: its tab follows.
@@ -548,7 +548,7 @@ test('a store that cannot take a theme is left alone', async () => {
     assert.equal(app.trade.settingsFor(id).enabled, false, id)
   }
   await settle()
-  assert.equal(app.extras.pricingConfigurations.length, 5)
+  assert.equal(app.extras.pricingConfigurations.length, 6)
   assert.deepEqual(keptKeys(), [])
 })
 

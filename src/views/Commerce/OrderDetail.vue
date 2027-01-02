@@ -4,6 +4,7 @@ import { invoiceStanding, isUnpaid } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
+import type { LinePriceList } from '@/b2b/pricing'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, FULFILLMENT_STAGES, TENDER_LABELS, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
@@ -243,6 +244,9 @@ const { visibleHeaders: itemColumns, isVisible } = useResponsiveTableHeaders(com
   ]
 }))
 const discountText = (li: OrderLineItem): string => `${+li.discountPct.toFixed(1)}%`
+/** Which price list a product was sold by, as it was then. With one on the order, a line without says so too. */
+const priceListText = ({ title, pct, usualPrice, forCustomer }: LinePriceList): string => `Price list: ${title}${forCustomer ? ', for this customer' : ''} (${pct}% off ${money(usualPrice).formatted})`
+const anyPriceList = computed(() => !!order.value?.lineItems.some((li) => li.priceList))
 function productRoute(li: OrderLineItem) {
   const product = linkedProduct(store.products, li)
   return product && { name: 'ProductEdit', params: { accountId: accountId.value, productId: product.id } }
@@ -417,6 +421,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                         <v-icon size="12">repeat</v-icon>
                         Subscription: {{ li.plan.name }} ({{ deliveryText({ qty: li.qty, plan: li.plan }) }})
                       </div>
+                      <div v-if="li.priceList" class="text-caption">
+                        <v-icon size="12" class="mr-1">tag</v-icon>{{ priceListText(li.priceList) }}
+                      </div>
+                      <div v-else-if="anyPriceList" class="text-caption text-medium-emphasis">Usual price</div>
                       <!-- What has no room for its own column is said here. -->
                       <MpStatusChip v-if="showStatus && !isVisible('status')" :status="lineStatus(li)" type="fulfillment" size="sm" class="my-1" />
                       <div v-if="!isVisible('price')" class="text-body-2">{{ li.qty }} × {{ money(li.price).formatted }}</div>

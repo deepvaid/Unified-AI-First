@@ -14,6 +14,7 @@ import type { Money, RateCard } from './money.ts'
 import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isManualKind, isOwnProviderKind } from './providers.ts'
 import type { ManualMethodSettings, ProviderConnection, ProviderKind, ProviderMethod, StoreProviderSetup } from './providers.ts'
 import type { LinePlan } from '../subscriptions/plans.ts'
+import type { LinePriceList } from '../b2b/pricing.ts'
 
 // ── Vocabulary ────────────────────────────────────────────────────────────
 
@@ -700,6 +701,8 @@ export interface CheckoutLineItem {
   /** A store campaign's code that covered this line, and the percentage it took off `price`. The session's amount is already net of it. */
   coupon?: string
   discountPct?: number
+  /** The price list that gave `price`, as it was then. Absent: the store's usual price. */
+  priceList?: LinePriceList
 }
 
 /** Enough of a checkout-created order to rebuild it after reload (Commerce is not persisted). */

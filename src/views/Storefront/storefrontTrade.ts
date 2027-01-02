@@ -1,11 +1,14 @@
 import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
-import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
+import { localMinuteKey, priceListFor } from '@/b2b/pricing'
+import type { PriceListMatch } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
 import type { ProductRow } from '@/storefront/productPage'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { keptTerms } from '@/subscriptions/settings'
+import { customersByNameIn } from '@/composables/useCommercePlan'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
+import type { PricingConfiguration } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
@@ -25,15 +28,18 @@ export function tradeBuyerOn(channelId: string): TradeBuyer | undefined {
 }
 
 /**
- * The percentage the signed-in shopper gets off a store's prices now: that of the
- * price list for their customer group (tradeDiscountFor). 0 for everyone else.
+ * The price list whoever is signed in buys by now: the lowest price of those for their customer
+ * group and, where the account's plan has that, those that name them (priceListFor). Null for a guest.
  */
-export function tradeDiscountOn(channelId: string): number {
-  const buyer = tradeBuyerOn(channelId)
-  const channel = buyer ? useSalesChannelsStore().channels.find((c) => c.id === channelId) : undefined
-  if (!buyer || !channel) return 0
-  return tradeDiscountFor(useProductExtrasStore().pricingConfigurations, { id: channel.id, name: channel.name }, buyer.customerGroup, localMinuteKey(Date.now()))
+export function priceListOn(channelId: string): PriceListMatch<PricingConfiguration> | null {
+  const email = useStorefrontShopperStore().emailFor(channelId)
+  const channel = email ? useSalesChannelsStore().channels.find((c) => c.id === channelId) : undefined
+  if (!channel) return null
+  return priceListFor(useProductExtrasStore().pricingConfigurations, { id: channel.id, name: channel.name }, { email, group: tradeBuyerOn(channelId)?.customerGroup }, localMinuteKey(Date.now()), customersByNameIn(channel.accountId))
 }
+
+/** The percentage it takes off a store's prices; 0 without one. */
+export const tradeDiscountOn = (channelId: string): number => priceListOn(channelId)?.pct ?? 0
 
 /**
  * The subscription plans a product is offered on to whoever is signed in. An approved

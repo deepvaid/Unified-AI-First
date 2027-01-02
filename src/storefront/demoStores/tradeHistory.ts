@@ -56,7 +56,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
       paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')', paidOutside: true,
       paymentReference: invoice.number, paymentCapturedAt: invoice.receipt?.date ?? null,
       trackingNumber: null, courier: null, date: issued, notes: null, poNumber: 'PO-' + id, tags: [TRADE_ORDER_TAG],
-      lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Shipped', coupon: null, discountPct: 0 }],
+      lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Shipped', coupon: null, discountPct: 0, ...(parts && { priceList: { title: 'Wholesale pricing', pct: 25, usualPrice: '64.99' } }) }],
       timeline: [{ id: 1, kind: 'event', text: 'Order placed on account', date: issued }],
     })
   }

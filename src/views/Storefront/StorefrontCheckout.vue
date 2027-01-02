@@ -50,6 +50,8 @@ import StorefrontAddressBook from './StorefrontAddressBook.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 import { useCheckoutSettings } from './storefrontCheckoutSettings'
+import { priceListOn } from './storefrontTrade'
+import { linePriceList, tradePriceOf } from '@/b2b/pricing'
 
 // The store's checkout (/checkout). One page in the real checkout's order —
 // express buttons, then Contact, Delivery and Payment — beside the order summary.
@@ -171,6 +173,15 @@ const previewLines = computed<CheckoutLineItem[]>(() => quickOrderRows(storefron
     ...(row.variant ? { variantId: row.variant.id, variantTitle: row.variantTitle } : {}),
   })))
 
+/** The price list a line is sold by, for its order to keep: only when the line's price is the list's, a plan's own discount after it. */
+function soldBy({ productId, variantId, price, plan }: Pick<CheckoutLineItem, 'productId' | 'variantId' | 'price' | 'plan'>): Pick<CheckoutLineItem, 'priceList'> {
+  const match = priceListOn(channelId.value)
+  const product = match && commerce.products.find((p) => p.id === productId)
+  const usual = product && ((variantId !== undefined && product.detail?.variantsList.find((v) => v.id === variantId)?.price) || product.price)
+  if (!match || !usual) return {}
+  return tradePriceOf(usual, match.pct, storefront.currency.value, plan) === price ? { priceList: linePriceList(match, usual) } : {}
+}
+
 const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : unbuyable.value ? [] : buyNow.value
   ? [{
       product: buyNow.value.product.name,
@@ -180,6 +191,7 @@ const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLin
       productId: buyNow.value.product.id,
       ...(buyNow.value.variant ? { variantId: buyNow.value.variant.id, variantTitle: buyNow.value.variant.title } : {}),
       ...(buyNowVehicle.value ? { vehicle: buyNowVehicle.value } : {}),
+      ...soldBy({ productId: buyNow.value.product.id, variantId: buyNow.value.variant?.id, price: buyNow.value.variant?.price || buyNow.value.product.price }),
     }]
   : cart.linesFor(channelId.value).map((l) => ({
       product: l.name,
@@ -191,6 +203,7 @@ const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLin
       ...(l.variantTitle ? { variantTitle: l.variantTitle } : {}),
       ...(l.vehicle ? { vehicle: l.vehicle } : {}),
       ...(l.plan ? { plan: l.plan } : {}),
+      ...soldBy(l),
     }))))
 
 // ── The payment under way (persisted, so a reload resumes it) ──────

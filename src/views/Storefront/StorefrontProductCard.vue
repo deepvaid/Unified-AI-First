@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { retailPriceFor } from '@/b2b/pricing'
+import { priceNameOf, retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { plansOfferedTo } from './storefrontTrade'
@@ -78,7 +78,7 @@ const subscribable = computed(() => !!purchaseOptionsSettings(storefront.theme.v
       <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
       <template v-if="pricesShown">
         <span v-if="usual" class="sf-card__price">
-          <span class="sf-card__trade">Trade price</span>
+          <span class="sf-card__trade">{{ priceNameOf(product) }}</span>
           {{ priceRange ? 'from ' : '' }}{{ price }}
           <s class="sf-card__was"><span class="sf-card__sr">Usual price </span>{{ usual }}</s>
         </span>

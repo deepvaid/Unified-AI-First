@@ -5,6 +5,9 @@ import { canApplyTheme } from '@/storefront/demoStores'
 import type { StoreSnapshot } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { priceListIsFor } from '@/b2b/pricing'
+import { areCustomers, asCustomer } from '@/b2b/whoFor'
+import type { ChosenCustomer } from '@/b2b/whoFor'
+import { contactFact } from '@/business/contacts'
 import { keepPerChannel } from './demoKeep'
 import { keepOwnRows } from './ownRows'
 import { useAccountsStore } from './useAccounts'
@@ -159,6 +162,8 @@ export interface PricingConfiguration {
   audienceAttribute: string
   audienceOperator: string
   audienceValue: string
+  /** Chosen by name, beside the audience: whoever fits either one gets the price (src/b2b/whoFor.ts). */
+  customers?: ChosenCustomer[]
   startDate: string
   startTime: string
   endDate: string
@@ -176,6 +181,7 @@ export interface PricingInput {
   audienceAttribute: string
   audienceOperator: string
   audienceValue: string
+  customers?: ChosenCustomer[]
   startDate: string
   startTime: string
   endDate: string
@@ -288,8 +294,11 @@ function isPriceListArray(value: unknown): value is PricingConfiguration[] {
     !!p && typeof p.id === 'number' && typeof p.title === 'string' && typeof p.salesChannel === 'string'
     && typeof p.audienceAttribute === 'string' && typeof p.audienceOperator === 'string' && typeof p.audienceValue === 'string'
     && typeof p.startDate === 'string' && typeof p.endDate === 'string' && typeof p.adjustment === 'string'
-    && typeof p.percentage === 'number' && typeof p.status === 'string')
+    && typeof p.percentage === 'number' && typeof p.status === 'string' && (p.customers === undefined || areCustomers(p.customers)))
 }
+
+/** Customers of the demo shop, as somebody chose them by name (src/business/contacts.ts). */
+const shopCustomers = (...ids: number[]): ChosenCustomer[] => ids.map((id) => asCustomer(contactFact(id - 1)))
 
 /** The price lists a store is seeded with: those of the theme it runs now; none for a store that started blank. */
 const seededPriceLists = (channel: InstallChannel | undefined): PricingConfiguration[] => demoSnapshotOf(channel)?.trade?.priceLists ?? []
@@ -432,7 +441,8 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   // ── Pricing configurations ─────────────────────────────────────────
   const allPriceLists = ref<PricingConfiguration[]>([
     { id: 1, title: 'Winter clearance — Online Store', description: 'Seasonal markdown across the outdoor range.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Newsletter subscribers', startDate: '2026-06-01', startTime: '09:00', endDate: '2026-08-31', endTime: '23:59', adjustment: 'Decrease', percentage: 15, productCount: 42, status: 'Active' },
-    { id: 2, title: 'Trade pricing — wholesale list', description: 'Standing discount for business accounts.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Business accounts', startDate: '2026-01-01', startTime: '00:00', endDate: '', endTime: '', adjustment: 'Decrease', percentage: 25, productCount: 128, status: 'Active' },
+    { id: 2, title: 'Trade pricing — wholesale list', description: 'Standing discount for business accounts.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Business accounts', customers: shopCustomers(6, 39, 731), startDate: '2026-01-01', startTime: '00:00', endDate: '', endTime: '', adjustment: 'Decrease', percentage: 25, productCount: 128, status: 'Active' },
+    { id: 4, title: 'Pedal Post Delivery: yearly contract', description: 'What we agreed with their depot managers for 2027.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: '', customers: shopCustomers(70, 126, 174, 245, 269, 307, 335, 364, 468, 516, 563, 578, 606, 640, 667, 729, 762, 849, 866, 961, 1160, 1222, 1239, 1267), startDate: '2027-01-01', startTime: '00:00', endDate: '2027-12-31', endTime: '23:59', adjustment: 'Decrease', percentage: 18, productCount: 36, status: 'Active' },
     { id: 3, title: 'POS counter uplift', description: 'Counter pricing to cover in-store handling.', salesChannel: 'POS', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: '', startDate: '2026-09-01', startTime: '08:00', endDate: '2026-12-24', endTime: '18:00', adjustment: 'Increase', percentage: 5, productCount: 96, status: 'Draft' },
   ])
 

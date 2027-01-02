@@ -47,6 +47,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'customer-price',
+    date: '2027-01-02',
+    title: 'A price for one customer',
+    body: 'A price list can now name customers, beside a contact list: search for them or paste their emails. “Everyone” has to be picked, so an empty list never lowers the price for every shopper. The customer sees “Your price” in the store, and each product on the order says which price list it was sold by.',
+    area: 'Commerce',
+    to: { name: 'PriceListEdit', params: { priceListId: '4' } },
+  },
+  {
     id: 'partner-approvals',
     date: '2027-01-02',
     title: 'Freezing an app or suspending a partner takes two people',

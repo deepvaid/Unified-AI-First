@@ -37,6 +37,7 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useMaropayStore } = await import('@/stores/useMaropay')
 const { useProductExtrasStore } = await import('@/stores/useProductExtras')
+const { usePlgStore } = await import('@/stores/usePlg')
 const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
 const { useStorefrontShopperStore } = await import('@/stores/useStorefrontShopper')
 const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
@@ -73,6 +74,34 @@ type Tab = ReturnType<typeof openTab>
 
 const sold = (app: Tab) => storefrontProducts(app.commerce.products, VH)
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('a customer a price list names sees their own price, after a reload too, and not on a plan without it', async () => {
+  browser.clear()
+  const admin = openTab()
+  const usual = sold(admin)
+  const wholesale = admin.extras.pricingConfigurations.find((p) => p.channelId === VH)!
+  const { id: _id, productCount: _count, channelId: _channel, ...input } = wholesale
+  const customers = [{ id: 1, name: 'Ava Brown', email: SAMPLE_SHOPPER }]
+  admin.extras.addPricingConfiguration({ ...input, title: 'Ava’s contract', audienceValue: '', customers, percentage: 20 })
+  await settle()
+
+  const store = openTab()
+  assert.ok(sold(store).every((p) => p.priceName === undefined && retailPriceOf(p) === null), 'a guest sees the usual prices')
+  store.shopper.signIn(VH, SAMPLE_SHOPPER)
+  const own = sold(store)[0]!
+  assert.deepEqual([own.priceName, retailPriceOf(own), Number(own.price)], ['Your price', usual[0]!.price, Math.round(Number(usual[0]!.price) * 80) / 100])
+  // A business buyer of the store keeps the trade price, under its own name.
+  store.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.deepEqual([tradeDiscountOn(VH), sold(store)[0]!.priceName], [30, undefined])
+
+  // A lower plan: the customer stays on the list and pays the usual price; the group's price goes on.
+  usePlgStore().applyDemoPreset('paid-essential')
+  assert.equal(tradeDiscountOn(VH), 30)
+  store.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.equal(tradeDiscountOn(VH), 0)
+  assert.deepEqual(store.extras.pricingConfigurations.find((p) => p.title === 'Ava’s contract')?.customers, customers)
+  browser.clear()
+})
 
 test('only the approved trade buyer signed in on the tab is shown trade prices; everyone else sees the usual ones', () => {
   browser.clear()

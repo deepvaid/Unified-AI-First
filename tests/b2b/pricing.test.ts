@@ -58,9 +58,9 @@ test('a price list starts and ends at its times on those days; without a time, a
   assert.equal(localMinuteKey(new Date(2026, 11, 6, 9, 5).getTime()), '2026-12-06T09:05')
 })
 
-test('the first price list that fits wins', () => {
+test('of the price lists that fit, the lowest price wins', () => {
   const lists = [list({ status: 'Draft', percentage: 50 }), list({ percentage: 20 }), list({ percentage: 30 })]
-  assert.equal(tradeDiscountFor(lists, STORE, 'Wholesale', TODAY), 20)
+  assert.equal(tradeDiscountFor(lists, STORE, 'Wholesale', TODAY), 30)
 })
 
 test('a price list is a store\'s by the store\'s id where it names one, else by the sales channel\'s name', () => {

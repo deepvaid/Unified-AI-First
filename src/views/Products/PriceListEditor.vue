@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, toRaw, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  useProductExtrasStore, PRICING_ATTRIBUTES, PRICING_OPERATORS, PRICING_ADJUSTMENTS,
+  useProductExtrasStore, PRICING_ADJUSTMENTS,
   type PricingInput,
 } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { useContactsStore } from '@/stores/useContacts'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useToast } from '@/composables/useToast'
-import { CUSTOMER_GROUPS } from '@/b2b/settings'
+import { blankWhoFor, keptAudience, waitingOnPlan, whoForOf, whoForProblem, whoForText } from '@/b2b/whoFor'
+import type { KeptAudience, WhoFor } from '@/b2b/whoFor'
+import { useCommercePlan } from '@/composables/useCommercePlan'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import WhoForChooser from '@/components/b2b/WhoForChooser.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -25,7 +27,6 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  */
 const store = useProductExtrasStore()
 const salesChannels = useSalesChannelsStore()
-const contacts = useContactsStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -41,33 +42,34 @@ const configId = computed(() => {
 const isEdit = computed(() => configId.value !== null)
 const notFound = computed(() => isEdit.value && !store.pricingConfigurations.some((x) => x.id === configId.value))
 
-const emptyForm = (): PricingInput => ({
+/** Who it is for is chosen on its own (src/b2b/whoFor.ts), so that an empty choice is never everyone. */
+type PricingForm = Omit<PricingInput, keyof KeptAudience>
+const emptyForm = (): PricingForm => ({
   title: '', description: '', salesChannel: '',
-  audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: '',
   startDate: '', startTime: '', endDate: '', endTime: '',
   adjustment: 'Increase', percentage: 0, status: 'Draft',
 })
 
-const form = ref<PricingInput>(emptyForm())
+const form = ref<PricingForm>(emptyForm())
+const who = ref<WhoFor>(blankWhoFor())
 const snapshot = ref('')
+const asText = () => JSON.stringify([form.value, who.value])
 
 function load() {
   if (configId.value === null) {
     form.value = emptyForm()
+    who.value = blankWhoFor()
   } else {
     const config = store.pricingConfigurations.find((p) => p.id === configId.value)
     if (!config) {
       // Nothing to edit, so nothing to lose on leaving.
-      snapshot.value = JSON.stringify(form.value)
+      snapshot.value = asText()
       return
     }
     form.value = {
       title: config.title,
       description: config.description,
       salesChannel: config.salesChannel,
-      audienceAttribute: config.audienceAttribute,
-      audienceOperator: config.audienceOperator,
-      audienceValue: config.audienceValue,
       startDate: config.startDate,
       startTime: config.startTime,
       endDate: config.endDate,
@@ -76,34 +78,19 @@ function load() {
       percentage: config.percentage,
       status: config.status,
     }
+    who.value = whoForOf(config)
   }
-  snapshot.value = JSON.stringify(form.value)
+  snapshot.value = asText()
 }
 load()
 watch(() => route.fullPath, () => {
   load()
-  left.value = { title: false, salesChannel: false, percentage: false }
+  left.value = { title: false, salesChannel: false, percentage: false, who: false }
 })
 
 const channelOptions = computed(() => {
   const names = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
   return names.length || own.value ? names : ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
-})
-
-const audienceValueOptions = computed(() => {
-  if (form.value.audienceAttribute === 'Contact Lists') return contacts.lists.map((l) => l.name)
-  if (form.value.audienceAttribute === 'Contact Tags') {
-    return Array.from(new Set(accountContacts.value.flatMap((c) => c.tags)))
-  }
-  return [...CUSTOMER_GROUPS]
-})
-
-/** Nothing to pick for the attribute: what is missing, and where it is made. */
-const audienceMissing = computed(() => {
-  if (audienceValueOptions.value.length) return null
-  return form.value.audienceAttribute === 'Contact Lists'
-    ? { text: 'You have no contact lists yet.', action: 'Create a list', to: { name: 'CreateList', params: { accountId: accountId.value } } }
-    : { text: 'None of your contacts has a tag yet.', action: 'Open contacts', to: { name: 'AllContacts', params: { accountId: accountId.value } } }
 })
 
 // Time is meaningless without its date — same rule UAT enforces by disabling.
@@ -118,7 +105,7 @@ const dateOrderError = computed(() => {
 })
 
 /** A required field says so once someone has left it empty, not on a page that has just opened. */
-const left = ref({ title: false, salesChannel: false, percentage: false })
+const left = ref({ title: false, salesChannel: false, percentage: false, who: false })
 
 const percentageError = computed(() => {
   const value = Number(form.value.percentage)
@@ -128,12 +115,24 @@ const percentageError = computed(() => {
   return []
 })
 
-const dirty = computed(() => JSON.stringify(form.value) !== snapshot.value)
+/** As it is kept: a customer deleted from Contacts since goes with the save. */
+const audience = computed(() => {
+  const kept = keptAudience(who.value)
+  return kept.customers.length ? { ...kept, customers: kept.customers.filter(({ email }) => accountEmails.value.has(email.toLowerCase())) } : kept
+})
+const accountEmails = computed(() => new Set(toRaw(accountContacts.value).map(({ email }) => email.toLowerCase())))
+const whoError = computed(() => whoForProblem({ ...who.value, customers: audience.value.customers }))
+const { planName, customersByName } = useCommercePlan(accountId)
+/** On a plan without customers by name, those on the list wait (src/b2b/whoFor.ts). */
+const waiting = computed(() => waitingOnPlan(audience.value, customersByName.value))
+
+const dirty = computed(() => asText() !== snapshot.value)
 const valid = computed(() =>
   form.value.title.trim().length > 0
   && form.value.salesChannel.length > 0
   && percentageError.value.length === 0
-  && !dateOrderError.value,
+  && !dateOrderError.value
+  && !whoError.value,
 )
 
 /** Worked example so the merchant can see what the adjustment does. */
@@ -160,9 +159,11 @@ function requestCancel() {
 /** Saving with something missing says what, and goes to the first field that needs it. */
 const page = ref<HTMLElement>()
 async function showProblems() {
-  left.value = { title: true, salesChannel: true, percentage: true }
+  left.value = { title: true, salesChannel: true, percentage: true, who: true }
   await nextTick()
-  page.value?.querySelector<HTMLElement>('.v-input--error input')?.focus()
+  const field = page.value?.querySelector<HTMLElement>('.v-input--error input')
+  if (field) field.focus()
+  else if (whoError.value) page.value?.querySelector('#who-gets-it')?.scrollIntoView({ block: 'center' })
 }
 
 async function save(status: 'Draft' | 'Active') {
@@ -172,8 +173,7 @@ async function save(status: 'Draft' | 'Active') {
   const payload: PricingInput = {
     ...form.value,
     title: form.value.title.trim(),
-    // The Value combobox's clear button sets its model to null, not '' — the field is a string.
-    audienceValue: (form.value.audienceValue ?? '').trim(),
+    ...audience.value,
     percentage: Number(form.value.percentage),
     status,
   }
@@ -185,7 +185,7 @@ async function save(status: 'Draft' | 'Active') {
     toast.success(status === 'Active' ? 'Price list created and activated' : 'Price list saved as draft')
   }
   saving.value = false
-  snapshot.value = JSON.stringify(form.value)
+  snapshot.value = asText()
   router.push(listPath.value)
 }
 </script>
@@ -222,7 +222,7 @@ async function save(status: 'Draft' | 'Active') {
     <v-row class="flex-grow-1" no-gutters>
       <v-col cols="12" md="8" class="pr-md-4 d-flex flex-column ga-4">
         <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection title="General" required />
+          <MpFormSection :heading-level="2" title="General" required />
           <MpFormGrid :cols="2">
             <v-text-field
               v-model="form.title"
@@ -241,29 +241,13 @@ async function save(status: 'Draft' | 'Active') {
           </MpFormGrid>
         </v-card>
 
-        <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection
-            title="Who can use this price list"
-            description="Leave the value empty to apply these prices to everyone."
-          />
-          <div class="pe-rule">
-            <v-select v-model="form.audienceAttribute" :items="[...PRICING_ATTRIBUTES] as string[]" label="Attribute" hide-details />
-            <v-select v-model="form.audienceOperator" :items="[...PRICING_OPERATORS] as string[]" label="Operator" hide-details />
-            <v-combobox
-              v-model="form.audienceValue"
-              :items="audienceValueOptions"
-              label="Value"
-              hide-details
-              :clearable="!!form.audienceValue"
-            />
-          </div>
-          <p v-if="audienceMissing" class="text-body-2 text-medium-emphasis mb-0">
-            {{ audienceMissing.text }} <RouterLink :to="audienceMissing.to" class="mp-link">{{ audienceMissing.action }}</RouterLink>
-          </p>
+        <v-card id="who-gets-it" variant="flat" border rounded="lg" class="pe-card">
+          <MpFormSection :heading-level="2" title="Who gets these prices" required />
+          <WhoForChooser v-model="who" :account-id="accountId" :error="left.who ? whoError : ''" />
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection title="Schedule" description="Leave both dates empty to start the price list as soon as it is active." />
+          <MpFormSection :heading-level="2" title="Schedule" description="Leave both dates empty to start the price list as soon as it is active." />
           <MpFormGrid :cols="2">
             <v-text-field v-model="form.startDate" label="Start date" type="date" />
             <v-text-field
@@ -292,7 +276,7 @@ async function save(status: 'Draft' | 'Active') {
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection title="Pricing" description="Prices display in the currency of the market the customer shops from." />
+          <MpFormSection :heading-level="2" title="Pricing" description="Prices display in the currency of the market the customer shops from." />
           <MpFormGrid :cols="2">
             <v-select v-model="form.adjustment" :items="[...PRICING_ADJUSTMENTS]" label="Overall price adjustment" />
             <v-text-field
@@ -306,19 +290,20 @@ async function save(status: 'Draft' | 'Active') {
             />
           </MpFormGrid>
           <MpAlert v-if="!(Number(form.percentage) > 0 && percentageError.length)" tone="info" live="polite">
-            {{ example }} on this channel for the audience above.
+            {{ example }} on this channel for the people above.
           </MpAlert>
         </v-card>
       </v-col>
 
       <v-col cols="12" md="4" class="mt-4 mt-md-0">
         <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection title="Summary" />
+          <MpFormSection :heading-level="2" title="Summary" />
           <MpFormField label="What this price list does">
             <template #default="{ labelId }">
               <ul class="pe-summary" :aria-labelledby="labelId">
                 <li><strong>Channel:</strong> {{ form.salesChannel || 'Not chosen yet' }}</li>
-                <li><strong>Audience:</strong> {{ form.audienceValue ? `${form.audienceAttribute} ${form.audienceOperator.toLowerCase()} ${form.audienceValue}` : 'Everyone' }}</li>
+                <li><strong>Who gets it:</strong> {{ whoError ? 'Nobody chosen yet' : whoForText(audience) }}</li>
+                <li v-if="waiting !== 'no'" class="pe-summary__waiting">{{ waiting === 'all' ? 'Nobody gets it' : 'The customers by name don’t get it' }} on {{ planName }}</li>
                 <li><strong>Adjustment:</strong> {{ form.adjustment }} of {{ Number(form.percentage) || 0 }}%</li>
                 <li><strong>Starts:</strong> {{ form.startDate || 'When activated' }}</li>
                 <li><strong>Ends:</strong> {{ form.endDate || 'No end date' }}</li>
@@ -348,18 +333,6 @@ async function save(status: 'Draft' | 'Active') {
   gap: var(--mp-component-card-gap);
 }
 
-.pe-rule {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--mp-space-12);
-}
-
-@media (max-width: 720px) {
-  .pe-rule {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .pe-summary {
   margin: 0;
   padding-left: var(--mp-space-16);
@@ -368,5 +341,9 @@ async function save(status: 'Draft' | 'Active') {
   gap: var(--mp-space-6);
   font-size: var(--mp-fontSize-13);
   color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.pe-summary__waiting {
+  color: var(--warn-ink);
 }
 </style>

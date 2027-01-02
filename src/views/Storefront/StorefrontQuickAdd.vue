@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
-import { retailPriceFor } from '@/b2b/pricing'
+import { priceNameOf, retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -275,7 +275,7 @@ defineExpose({ start })
           <p v-if="stage === 'added' && onPlan" class="sf-qa__price">{{ storefront.formatMoney(option!.price) }} per delivery</p>
           <p v-else-if="price" class="sf-qa__price">
             <template v-if="price.compareAt">
-              <span v-if="price.trade"><span class="sf-qa__trade">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+              <span v-if="price.trade"><span class="sf-qa__trade">{{ priceNameOf(product) }}</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
               <span v-else class="sf-qa__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
               <s class="sf-qa__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
             </template>

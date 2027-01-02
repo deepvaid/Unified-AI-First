@@ -29,6 +29,7 @@ import type { OrderRefund } from '@/commerce/refunds'
 import { HOME_WAREHOUSE, locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
+import type { LinePriceList } from '@/b2b/pricing'
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
@@ -514,10 +515,12 @@ export interface OrderLineItem {
   variantTitle?: string
   /** The shopper's vehicle as it was at checkout ("2019 Ford F-150"). */
   vehicle?: string
+  /** The price list that gave `price`, as it was when the order was placed. Absent: the usual price. */
+  priceList?: LinePriceList
 }
 
 /** What a checkout line may carry beyond product, SKU, quantity and price. */
-type CheckoutLineRefs = Pick<OrderLineItem, 'productId' | 'variantId' | 'variantTitle' | 'vehicle'>
+type CheckoutLineRefs = Pick<OrderLineItem, 'productId' | 'variantId' | 'variantTitle' | 'vehicle' | 'priceList'>
 
 export interface OrderTimelineEvent {
   id: number

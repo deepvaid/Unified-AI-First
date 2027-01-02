@@ -7,6 +7,7 @@
 // Amounts arrive formatted the store's way (`formatMoney`).
 
 import { computed } from 'vue'
+import { TRADE_PRICE } from '@/b2b/pricing'
 
 const props = withDefaults(defineProps<{
   /** "$88.00". */
@@ -19,11 +20,14 @@ const props = withDefaults(defineProps<{
   from?: boolean
   /** `price` is an approved trade buyer's price, and `compareAt` the store's usual price. */
   trade?: boolean
+  /** What that price is called: "Trade price", or "Your price" for a customer a price list names. */
+  tradeName?: string
 }>(), {
   compareAt: '',
   percentOff: 0,
   from: false,
   trade: false,
+  tradeName: TRADE_PRICE,
 })
 
 const now = computed(() => `${props.from ? (props.trade ? 'from ' : 'From ') : ''}${props.price}`)
@@ -34,7 +38,7 @@ const now = computed(() => `${props.from ? (props.trade ? 'from ' : 'From ') : '
  * spoken line is its own text and the drawn parts are hidden from it.
  */
 const spoken = computed(() => {
-  if (props.trade) return `Trade price ${now.value}${props.compareAt ? `, Usual price ${props.compareAt}` : ''}`
+  if (props.trade) return `${props.tradeName} ${now.value}${props.compareAt ? `, Usual price ${props.compareAt}` : ''}`
   if (!props.compareAt) return now.value
   return `Sale price ${now.value}, Usual price ${props.compareAt}${props.percentOff ? `, ${props.percentOff}% off` : ''}`
 })
@@ -43,7 +47,7 @@ const spoken = computed(() => {
 <template>
   <p class="sf-price" :class="{ 'is-sale': compareAt && !trade }">
     <span class="sf-price__sr">{{ spoken }}</span>
-    <span v-if="trade" class="sf-price__trade" aria-hidden="true">Trade price</span>
+    <span v-if="trade" class="sf-price__trade" aria-hidden="true">{{ tradeName }}</span>
     <span class="sf-price__now" aria-hidden="true">{{ now }}</span>
     <s v-if="compareAt" class="sf-price__was" aria-hidden="true">{{ compareAt }}</s>
     <span v-if="compareAt && percentOff && !trade" class="sf-price__badge" aria-hidden="true">−{{ percentOff }}%</span>
